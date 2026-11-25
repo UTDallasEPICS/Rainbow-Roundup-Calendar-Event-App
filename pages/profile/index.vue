@@ -24,19 +24,32 @@
       <b>Account Settings</b>
     </h1>
     <!-- profile picture -->
-    <div class="flex flex-col items-center mt-4 mb-6">
+    <div class="flex flex-col items-center mt-4 mb-6 gap-4">
       <img
         class="w-40 h-40 rounded-full object-cover"
         :src="imageUrl || profilePic || '/default-profile.png'"
         alt="Profile Page"
       />
+    <div v-if="editMode" class="flex flex-col items-center mt-2">
+      <label
+        for="profile-upload"
+        class="px-4 py-2 bg-gray-200 rounded-xl cursor-pointer hover:bg-gray-300 transition"
+      >
+        Choose File
+      </label>
+
       <input
-        v-if="editMode"
+        id="profile-upload"
         type="file"
         accept="image/*"
         @change="handleFileChange"
-        class="mt-2"
+        class="hidden"
       />
+
+      <span class="text-sm text-gray-500 mt-2">
+        {{ file?.name || "No file chosen" }}
+      </span>
+    </div>
     </div>
     <div v-if="profilePictureError" class="text-red-600 mt-4 text-center">
           {{ profilePictureError }}
@@ -47,116 +60,176 @@
     >
       {{ editMode ? "Save" : "Edit" }}
     </button>
+    <div class="w-full max-w-sm mx-auto px-4 flex flex-col">
+      <div class="w-full">
+        <label class="block text-sm font-medium text-gray-700">First Name</label>
+        <div class="flex space-x-6 mt-1 border-solid border-gray-700">
+          <input
+            type="text"
+            id="first-name"
+            v-model="firstName"
+            :readonly="!editMode"
+            :class="inputClass"
+            class="w-full"
+            ref="firstNameRef"
+            @keydown.enter.prevent="focusNext(lastNameRef)"
+          />
+        </div>
+      </div>
 
-    <div>
-      <label class="block text-sm font-medium text-gray-700">First Name</label>
-      <div class="flex space-x-6 mt-1 border-solid border-gray-700">
-        <input
-          type="text"
-          id="first-name"
-          v-model="firstName"
-          :readonly="!editMode"
-          :class="inputClass"
-          ref="firstNameRef"
-          @keydown.enter.prevent="focusNext(lastNameRef)"
-        />
+      <div class="w-full">
+        <label class="block mt-4 text-sm font-medium text-gray-700"
+          >Last Name</label
+        >
+        <div class="w-full max-w-sm flex space-x-6 mt-1 border-solid border-gray-700">
+          <input
+            type="text"
+            id="last-name"
+            v-model="lastName"
+            :readonly="!editMode"
+            :class="inputClass"
+            class="w-full"
+            ref="lastNameRef"
+            @keydown.enter.prevent="focusNext(phoneNumberRef)"
+          />
+        </div>
+      </div>
+
+      <div class="w-full">
+        <label class="block mt-4 text-sm font-medium text-gray-700"
+          >Phone Number</label
+        >
+        <div class="flex space-x-6 mt-1 border-solid border-gray-700">
+          <input
+            type="tel"
+            id="phone-number"
+            v-model="phoneNum"
+            :readonly="!editMode"
+            :class="inputClass"
+            class="w-full"
+            ref="phoneNumberRef"
+            @keydown.enter.prevent="focusNext(emailRef)"
+          />
+        </div>
+      </div>
+
+      <div class="w-full">
+        <label class="block mt-4 text-sm font-medium text-gray-700">Email</label>
+        <div class="flex space-x-6 mt-1 border-solid border-gray-700">
+          <input
+            type="email"
+            id="email"
+            v-model="email"
+            :readonly="true"
+            :class="inputClass"
+            class="w-full"
+            ref="emailRef"
+            @keydown.enter.prevent="toggleEditMode"
+          />
+        </div>
+      </div>
+      <div class="mt-6 w-full">
+        <label class="block text-md font-semibold text-gray-800 mb-3">
+          Kids
+        </label>
+
+        <p v-if="kids.length === 0" class="text-gray-500 mb-3">
+          No kids added.
+        </p>
+
+        <div
+          v-for="(kid, index) in kids"
+          :key="index"
+          class="mb-4"
+        >
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-sm font-medium text-gray-700">
+              Kid {{ index + 1 }} Birth Year
+            </label>
+
+            <button
+              v-if="editMode"
+              type="button"
+              class="text-red-500 hover:text-red-700"
+              @click="removeKid(index)"
+            >
+              Remove
+            </button>
+          </div>
+
+          <select
+            v-model="kid.birthYear"
+            :disabled="!editMode"
+            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rr-sky disabled:bg-gray-100 disabled:text-gray-600 disabled:cursor-not-allowed"
+          >
+            <option :value="null">
+              Prefer not to answer
+            </option>
+
+            <option
+              v-for="year in years"
+              :key="year"
+              :value="year"
+            >
+              {{ year }}
+            </option>
+          </select>
+        </div>
+
+        <button
+          v-if="editMode"
+          type="button"
+          class="px-4 py-2 rounded-xl bg-rr-red text-white hover:bg-red-600 transition"
+          @click="addKid"
+        >
+          + Add Kid
+        </button>
+      </div>
+      <div>
+        <label class="block mt-4 text-sm font-medium text-gray-700">Do you want to enable email notifications?</label>
+        <div v-if="!editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if not edit mode, can't edit toggle-->
+          <input
+            type="checkbox"
+            id="emailNotif"
+            v-model="emailNotif"
+            :readonly="!editMode"
+            :class="inputClass"
+            ref="emailNotifRef"
+            @click.stop.prevent="!editMode"
+          />
+        </div>
+        <div v-if="editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if edit mode, can edit toggle-->
+          <input
+            type="checkbox"
+            id="emailNotif"
+            v-model="emailNotif"
+            :class="inputClass"
+            ref="emailNotifRef"
+          />
+        </div>
+        <label class="block mt-4 text-sm font-medium text-gray-700">Allow on device notifications?</label>
+        <div v-if="!editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if not edit mode, can't edit toggle-->
+          <input
+            type="checkbox"
+            id="nativeNotif"
+            v-model="nativeNotif"
+            :readonly="!editMode"
+            :class="inputClass"
+            ref="nativeNotifRef"
+            @click.stop.prevent="!editMode"
+          />
+        </div>
+        <div v-if="editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if edit mode, can edit toggle-->
+          <input
+            type="checkbox"
+            id="nativeNotif"
+            v-model="nativeNotif"
+            :class="inputClass"
+            ref="nativeNotifRef"
+          />
+        </div>
       </div>
     </div>
-
-    <div>
-      <label class="block mt-4 text-sm font-medium text-gray-700"
-        >Last Name</label
-      >
-      <div class="flex space-x-6 mt-1 border-solid border-gray-700">
-        <input
-          type="text"
-          id="last-name"
-          v-model="lastName"
-          :readonly="!editMode"
-          :class="inputClass"
-          ref="lastNameRef"
-          @keydown.enter.prevent="focusNext(phoneNumberRef)"
-        />
-      </div>
-    </div>
-
-    <div>
-      <label class="block mt-4 text-sm font-medium text-gray-700"
-        >Phone Number</label
-      >
-      <div class="flex space-x-6 mt-1 border-solid border-gray-700">
-        <input
-          type="tel"
-          id="phone-number"
-          v-model="phoneNum"
-          :readonly="!editMode"
-          :class="inputClass"
-          ref="phoneNumberRef"
-          @keydown.enter.prevent="focusNext(emailRef)"
-        />
-      </div>
-    </div>
-
-    <div>
-      <label class="block mt-4 text-sm font-medium text-gray-700">Email</label>
-      <div class="flex space-x-6 mt-1 border-solid border-gray-700">
-        <input
-          type="email"
-          id="email"
-          v-model="email"
-          :readonly="true"
-          :class="inputClass"
-          ref="emailRef"
-          @keydown.enter.prevent="toggleEditMode"
-        />
-      </div>
-    </div>
-    <div>
-      <label class="block mt-4 text-sm font-medium text-gray-700">Do you want to enable email notifications?</label>
-      <div v-if="!editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if not edit mode, can't edit toggle-->
-        <input
-          type="checkbox"
-          id="emailNotif"
-          v-model="emailNotif"
-          :readonly="!editMode"
-          :class="inputClass"
-          ref="emailNotifRef"
-          @click.stop.prevent="!editMode"
-        />
-      </div>
-      <div v-if="editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if edit mode, can edit toggle-->
-        <input
-          type="checkbox"
-          id="emailNotif"
-          v-model="emailNotif"
-          :class="inputClass"
-          ref="emailNotifRef"
-        />
-      </div>
-      <label class="block mt-4 text-sm font-medium text-gray-700">Allow on device notifications?</label>
-      <div v-if="!editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if not edit mode, can't edit toggle-->
-        <input
-          type="checkbox"
-          id="nativeNotif"
-          v-model="nativeNotif"
-          :readonly="!editMode"
-          :class="inputClass"
-          ref="nativeNotifRef"
-          @click.stop.prevent="!editMode"
-        />
-      </div>
-      <div v-if="editMode" class="flex space-x-6 mt-1 border-solid border-gray-700"> <!-- Run if edit mode, can edit toggle-->
-        <input
-          type="checkbox"
-          id="nativeNotif"
-          v-model="nativeNotif"
-          :class="inputClass"
-          ref="nativeNotifRef"
-        />
-      </div>
-    </div>
-     
-
     <div v-if="editMode" class="mt-10 max-w-xl">
       <div class="bg-red-50 p-4 rounded-xl mb-4 border border-red-200">
         <div>
@@ -174,10 +247,10 @@
       </div>
     </div>
 
-    <div class="flex flex-col items-center">
+    <div class="w-full flex flex-col items-center">
       <br />
       <button
-        class="w-[264px] border-none text-white text-lg text-center cursor-pointer mt-3 py-4 rounded-xl bg-rr-red hover:bg-red-600"
+        class="w-full max-w-sm mt-6 py-4 rounded-xl bg-rr-red text-white"
         @click="() => logout()"
       >
         Log Out
@@ -205,6 +278,27 @@ const email = ref(null);
 const profilePic = ref(null);
 const emailNotif = ref(null);
 const nativeNotif = ref(null);
+const kids = ref([]);
+
+const currentYear = new Date().getFullYear();
+const maxAge = 18;
+const maxKids = 5;
+
+const years = Array.from(
+  { length: maxAge + 1 },
+  (_, i) => currentYear - i
+);
+
+const addKid = () => {
+  if (kids.value.length >= maxKids) return;
+  kids.value.push({
+    birthYear: null
+  });
+};
+
+const removeKid = (index) => {
+  kids.value.splice(index, 1);
+};
 
 
 const { data: session } = await authClient.getSession();

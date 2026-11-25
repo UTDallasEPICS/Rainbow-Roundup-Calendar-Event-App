@@ -36,25 +36,29 @@
         </div>
       </div>
 
-      <div>
-        <label class="block text-md font-semibold text-gray-800 mb-2">Number of Kids</label>
-        <input
-          class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rr-sky transition" />
-          v-model.number="numberOfKids"
-          type="number"
-          min="0"
-        />
-      </div>
+      <div class="py-3 w-full">
+        <div>
+          <label class="block text-md font-semibold text-gray-800 mb-2">Number of Kids</label>
+          <input
+            class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rr-sky transition"
+            v-model.number="numberOfKids"
+            type="number"
+            min="0"
+            max="50"
+          />
+        </div>
 
-      <div v-for="(_, index) in birthYears" :key="index">
-        <label>Kid {{ index + 1 }} Birth Year</label>
-
-        <input
-          v-model.number="birthYears[index]"
-          type="number"
-          min="1900"
-          :max="new Date().getFullYear()"
-        />
+        <div class="py-3" v-for="(_, index) in birthYears" :key="index">
+          <label class="block text-md font-semibold text-gray-800 mb-2">Kid {{ index + 1 }} Birth Year</label>
+          <select v-model.number="birthYears[index]" class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-rr-sky transition">
+            <option :value="null">
+              Prefer not to answer
+            </option>
+            <option v-for="year in years" :key="year" :value="year">
+              {{ year }}
+            </option>
+          </select>
+        </div>
       </div>
 
       <!-- Already have account -->
@@ -88,6 +92,17 @@
 const router = useRouter();
 const numberOfKids = ref(0)
 const birthYears = ref<number[]>([])
+
+const currentYear = new Date().getFullYear()
+const maxAge = 18
+const maxKids = 50
+
+const years = computed(() =>
+  Array.from(
+    { length: maxAge + 1 },
+    (_, i) => currentYear - i
+  )
+)
 
 
 const errors = ref({});
@@ -127,6 +142,10 @@ const submitSignupForm = async () => {
 };
 
 watch(numberOfKids, (count) => {
+  const validCount = Math.min(maxKids, Math.max(0, count || 0));
+
+  numberOfKids.value = validCount;
+  
   birthYears.value = Array.from(
     { length: Math.max(0, count || 0)},
     (_,i) => birthYears.value[i] ?? new Date().getFullYear()
