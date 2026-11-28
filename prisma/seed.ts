@@ -93,6 +93,7 @@ async function main() {
             name: 'Kimberly Kantor',
             role: 'Executive Director',
             description: 'Kimberly Kantor is an Adapted Physical Education Consultant for school districts across North Texas (Region X). Focusing on students with special needs in physical education and recreation, she dedicates time to helping students celebrate their accomplishments and showcase their athletic abilities.',
+            picture: '/images/kimberly.png',
         }
       })
     } 
@@ -110,6 +111,7 @@ async function main() {
             name: 'Melody Smith',
             role: 'President',
             description: 'Melody Smith has been an active leader in promoting LGBTQ+ inclusion and awareness in communities across the state.',
+            picture: '/images/melody.png',
         }
       })
     }
@@ -127,6 +129,7 @@ async function main() {
             name: 'Ashley',
             role: 'Vice President',
             description: 'Hello All! My name is Ashley, I am married to the love of my life, Elsa and we have 3 beautiful kids. I am a Bachelor prepared RN of 16 years and am currently a Nurse Manager at Parkland Hospital in critical care services. My family and I love the mission and values of Rainbow Roundup and love all the memories we have made.',
+            picture: '/images/ashley.png',
         }
       })
     }
@@ -144,6 +147,7 @@ async function main() {
             name: 'Ragan McCoy',
             role: 'Treasurer',
             description: 'Ragan is a trusted tax advisor and leads Rainbow Roundup in all financial matters. She has a long history of providing guidance to businesses and individuals in making important decisions related to limiting tax exposure and maximizing cash flow.',
+            picture: '/images/ragan.png',
         }
       })
     }
@@ -161,6 +165,7 @@ async function main() {
             name: 'Laura Hogan',
             role: 'Secretary',
             description: 'Laura is a trusted leader in the LGBT community and was named a Future Pioneer by the Dallas Voice. Since 2004, she has owned and operated Benchmark Legal Media, which provides creative and practical solutions for litigation technology. Laura has worked with many high profile clients, including Disney, Oprah Winfrey, GM, Viacom and MTV.',
+            picture: '/images/laura.png',
         }
       })
     }
