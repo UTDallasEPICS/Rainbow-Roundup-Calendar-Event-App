@@ -9,11 +9,9 @@ export default defineEventHandler(async (event) => {
   const session = await auth.api.getSession({ headers: event.headers });
   const user = session?.user as User | undefined;
 
-  /** 
-  if (!user || (user.role !== "ADMIN" && user.role !== "SUPER")) {
-    throw createError({ statusCode: 403, statusMessage: "Only admins can upload member pictures" });
+  if (!user || (user.role !== "SUPER")) {
+    throw createError({ statusCode: 403, statusMessage: "Only super admins can upload member pictures" });
   }
-    */
 
   const memberId = getRouterParam(event, "id");
   if (!memberId || !isPictureId(memberId)) {

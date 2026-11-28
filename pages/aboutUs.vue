@@ -27,6 +27,7 @@
         <div v-for="person in people" :key="person.id" class="flex items-start gap-3">
           <div class="mt-6 shrink-0 flex flex-col items-center gap-2">
             <button
+              v-if="userData?.role === 'SUPER'"
               type="button"
               class="text-rr-magenta hover:text-rr-purple focus:outline-none"
               @click="openMemberModal(person)"
@@ -34,6 +35,7 @@
               <PencilIcon class="h-5 w-5" />
             </button>
             <button
+              v-if="userData?.role === 'SUPER'"
               type="button"
               class="justify-self-center rounded-full bg-rr-red px-5 py-2 text-2xl font-bold text-white shadow hover:bg-rr-red"
               @click="deleteMember(person.id)"
@@ -82,6 +84,7 @@
         </div>
 
         <button
+          v-if="userData?.role === 'SUPER'"
           type="button"
           class="justify-self-center rounded-full bg-rr-magenta px-5 py-2 text-2xl font-bold text-white shadow hover:bg-rr-purple"
           @click="openAddMember()"
