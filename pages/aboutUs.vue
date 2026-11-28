@@ -47,6 +47,13 @@
             @click="toggleBio(person)"
           >
             <div class="flex items-center gap-6">
+              <img v-if="person.picture"
+              :src="person.picture"
+              alt="Profile picture"
+              class="w-20 h-20 rounded-full object-cover border-4 border-rr-sky"
+              />
+              <div v-else class="w-20 h-20 rounded-full border-4 border-rr-sky bg-gray-100"></div>
+
               <div>
                 <h2 class="text-2xl font-bold text-gray-900">
                   {{ person.name }}
@@ -102,6 +109,7 @@ interface Person {
   name: string;
   role: string;
   description: string;
+  picture?: string;
   showBio: boolean;
 }
 
@@ -132,6 +140,7 @@ try {
       name: member.name,
       role: member.role,
       description: member.description,
+      picture: member.picture,
       showBio: false
     });
   }
@@ -156,7 +165,8 @@ function openAddMember() {
       id: "",
       name: "",
       role: "",
-      description: ""
+      description: "",
+      picture: "",
     }
 
     selectedMember.value = newMember;
@@ -170,7 +180,8 @@ function openMemberModal(selected : Person) {
     id: selected.id,
     name: selected.name,
     role: selected.role,
-    description: selected.description
+    description: selected.description,
+    picture: selected.picture ?? ""
   };
   isMemberModalOpen.value = true;
 }

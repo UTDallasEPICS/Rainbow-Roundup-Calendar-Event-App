@@ -56,10 +56,26 @@
                     <h2 class="w-full text-lg font-semibold text-gray-800">Description</h2>
                     <textarea v-model="editedMember.description" placeholder="Member Description" rows="3" class="w-full border border-gray-300 p-1 rounded"/>
                 </div>
+
+                <!-- picture -->
+                <div>
+                    <h2 class="w-full text-lg font-semibold text-gray-800">Picture</h2>
+                    <div class="relative size-32">
+                        <img v-if="picturePreview" :src="picturePreview" alt="Member picture preview" class="size-full rounded-full object-cover">
+                        <label v-else for="member-photo-upload" class="flex size-full cursor-pointer items-center justify-center rounded-full border-4 border-dashed border-gray-300 text-center text-gray-500">
+                            + Add Photo
+                        </label>
+                        <button v-if="picturePreview" type="button" :disabled="isSaving" class="absolute right-0 top-0 flex size-7 items-center justify-center rounded-full bg-white text-gray-700 shadow" @click="removePicture">
+                            <span>×</span>
+                        </button>
+                        <input id="member-photo-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" :disabled="isSaving" class="sr-only" @change="handleFileChange">
+                    </div>
+                    <p class="mt-2 text-sm text-gray-500">Save to apply picture changes.</p>
+                </div>
                 
                 <!-- manage buttons -->
                  <div class="w-full flex justify-center gap-4">
-                    <button class="bg-lime-300 px-4 py-2 mx-1 rounded hover:bg-lime-400 cursor-pointer transition" @click="saveChanges()">
+                    <button :disabled="isSaving" class="bg-lime-300 px-4 py-2 mx-1 rounded hover:bg-lime-400 cursor-pointer transition disabled:opacity-50" @click="saveChanges()">
                         Save
                     </button>
                     <button v-if="!isNew" class="bg-gray-300 px-4 py-2 mx-1 rounded hover:bg-gray-400 cursor-pointer transition" @click="cancelEdit()">
@@ -77,6 +93,44 @@
 <script setup>
 const props = defineProps(['member']);
 const emit = defineEmits(["closeWindow", "memberCreated", "memberUpdated"]);
+const selectedPhoto = ref(null);
+const selectedPhotoUrl = ref("");
+const pictureRemoved = ref(false);
+const isSaving = ref(false);
+const createdMember = ref(null);
+const savedMember = ref(null);
+const picturePreview = computed(() => selectedPhotoUrl.value || (pictureRemoved.value ? "" : props.member.picture || ""));
+
+function clearSelectedPhoto() {
+    if (selectedPhotoUrl.value) URL.revokeObjectURL(selectedPhotoUrl.value);
+    selectedPhoto.value = null;
+    selectedPhotoUrl.value = "";
+}
+
+function handleFileChange(event) {
+    const input = event.target;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(file.type)) {
+        alert("Only JPEG, PNG, WebP, and GIF images are allowed.");
+    } else if (file.size > 5 * 1024 * 1024) {
+        alert("Picture must be 5 MB or smaller.");
+    } else {
+        clearSelectedPhoto();
+        selectedPhoto.value = file;
+        selectedPhotoUrl.value = URL.createObjectURL(file);
+        pictureRemoved.value = false;
+    }
+    input.value = "";
+}
+
+function removePicture() {
+    clearSelectedPhoto();
+    pictureRemoved.value = true;
+}
+
+onUnmounted(clearSelectedPhoto);
 
 const isNew = computed(() => {
     if (!props.member || props.member.id == "") {
@@ -92,38 +146,58 @@ const editedMember = reactive({
     description: props.member.description,
 });
 function closeWindow() {
+    if (isSaving.value) return;
+    if (createdMember.value) emit("memberCreated", savedMember.value || createdMember.value);
+    else if (savedMember.value) emit("memberUpdated", savedMember.value);
+    clearSelectedPhoto();
     emit("closeWindow");
 }
 
 async function saveChanges() {
-    try {        
-        if (!isNew.value) {
-            await $fetch(`/api/aboutUs/${props.member.id}`, {
+    if (isSaving.value) return;
+    isSaving.value = true;
+    try {
+        let member;
+        const memberId = createdMember.value?.id || props.member.id;
+        if (memberId) {
+            member = await $fetch(`/api/aboutUs/${memberId}`, {
                 method: "PUT",
                 body: editedMember
             });
-            emit("memberUpdated", { ...editedMember });
         }
         else {
-            const newMember = await $fetch(`/api/aboutUs/`, {
+            member = await $fetch(`/api/aboutUs/`, {
                 method: "POST",
                 body: editedMember
             });
-
-            // The API returns the created member itself, not a `{ data: ... }`
-            // wrapper. Emitting `.data` created a blank card in the parent.
-            emit('memberCreated', newMember)
+            createdMember.value = member;
         }
+        savedMember.value = member;
+
+        if (selectedPhoto.value) {
+            const form = new FormData();
+            form.append("file", selectedPhoto.value);
+            member = await $fetch(`/api/aboutUs/${member.id}/picture`, { method: "POST", body: form });
+        } else if (pictureRemoved.value && member.picture) {
+            member = await $fetch(`/api/aboutUs/${member.id}/picture`, { method: "DELETE" });
+        }
+        savedMember.value = member;
 
         props.member.name = editedMember.name
         props.member.role = editedMember.role
         props.member.description = editedMember.description
+        props.member.picture = member.picture || "";
+        if (createdMember.value) emit("memberCreated", member);
+        else emit("memberUpdated", member);
+        clearSelectedPhoto();
         emit("closeWindow");
         
     }
     catch (error) {
         console.error("Error saving changes:", error);
-        alert("Error saving changes. Please try again.");
+        alert(error?.data?.statusMessage || error?.message || "Error saving changes. Please try again.");
+    } finally {
+        isSaving.value = false;
     }
 }
 
@@ -132,6 +206,8 @@ async function cancelEdit() {
     editedMember.name = props.member.name
     editedMember.role = props.member.role
     editedMember.description = props.member.description
+    clearSelectedPhoto();
+    pictureRemoved.value = false;
 }
 
 

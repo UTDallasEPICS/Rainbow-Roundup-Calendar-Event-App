@@ -1,6 +1,8 @@
 import { defineEventHandler, setResponseStatus, getRouterParam, createError } from "h3";
 import type { User } from "../../../types/session";
 import { auth } from "~/server/auth"
+import fs from "node:fs/promises";
+import { memberPicturePath, storedPictureId } from "~/server/utils/memberPicture";
 
 export default defineEventHandler(async (event) => {
     const id = getRouterParam(event, "id");
@@ -42,6 +44,15 @@ export default defineEventHandler(async (event) => {
         await prisma.leadershipTeam.delete({
             where: { id }
         })
+
+        const imageId = storedPictureId(id, existingTeamMember.picture);
+        if (imageId) {
+            await fs.unlink(memberPicturePath(id, imageId)).catch((error) => {
+                if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+                    console.error("Could not remove deleted member's picture file:", error);
+                }
+            });
+        }
 
         setResponseStatus(event, 200);
         return {
