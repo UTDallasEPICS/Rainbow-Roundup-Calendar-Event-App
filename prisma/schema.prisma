@@ -197,6 +197,7 @@ model LeadershipTeam {
   name          String
   role          String
   description   String
+  picture       String?
 }
 
 enum Role {
