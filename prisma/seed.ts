@@ -80,7 +80,7 @@ async function main() {
   }
 
   // Seed leadership team for About Us page
-  const kimberlyKantor = await prisma.leadershipTeam.findUnique({
+  const kimberlyKantor = await prisma.leadershipTeam.findFirst({
     where: {
       name: 'Kimberly Kantor'
     }
@@ -98,7 +98,7 @@ async function main() {
       })
     } 
   
-  const melodySmith = await prisma.leadershipTeam.findUnique({
+  const melodySmith = await prisma.leadershipTeam.findFirst({
     where: {
       name: 'Melody Smith'
     }
@@ -116,7 +116,7 @@ async function main() {
       })
     }
   
-  const ashley = await prisma.leadershipTeam.findUnique({
+  const ashley = await prisma.leadershipTeam.findFirst({
     where: {
       name: 'Ashley'
     }
@@ -134,7 +134,7 @@ async function main() {
       })
     }
   
-  const raganMcCoy = await prisma.leadershipTeam.findUnique({
+  const raganMcCoy = await prisma.leadershipTeam.findFirst({
     where: {
       name: 'Ragan McCoy'
     }
@@ -152,7 +152,7 @@ async function main() {
       })
     }
   
-  const lauraHogan = await prisma.leadershipTeam.findUnique({
+  const lauraHogan = await prisma.leadershipTeam.findFirst({
     where: {
       name: 'Laura Hogan'
     }
