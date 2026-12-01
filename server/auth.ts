@@ -43,6 +43,7 @@ export const auth = betterAuth({
       role: {
         type: "string",
         required: true,
+        input: false,
       },
       profilePic: {
         type: "string",
@@ -55,10 +56,12 @@ export const auth = betterAuth({
       isArchived: {
         type: "boolean",
         required: true,
+        input: false,
       },
       isBanned: {
         type: "boolean",
         required: true,
+        input: false,
       },
       emailNotif: {
         type: "boolean",

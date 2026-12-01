@@ -23,11 +23,10 @@ export interface LocalSignUp {
   totalGuests?: number;
   plusOneAdults?: number;
   plusOneKids?: number;
-  user?: {
-    id: string;
-    email: string;
+  User?: {
     firstname: string;
     lastname: string;
+    profilePic?: string;
   };
 }
 

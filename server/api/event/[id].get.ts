@@ -1,9 +1,10 @@
+import { isUserAdmin, visibleUser, visibleSignupWithUser } from "~/server/utils/userVisibility";
 
-import { countEventAttendees, obscureSignupCounts } from "~/server/utils/eventSignupCounts";
+import { countEventAttendees } from "~/server/utils/eventSignupCounts";
 import { defineEventHandler, getRouterParam, setResponseStatus } from "h3";
 //import { getServerSession } from "#auth";
 import { auth } from "~/server/auth"
-import type { User } from "../../../types/session";
+import type { User } from "~/prisma/generated/client";
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
@@ -17,7 +18,7 @@ export default defineEventHandler(async (event) => {
       // Fetch a single event by ID with relations (admin and signUps)
       const singleEvent = await prisma.event.findUnique({
         where: { id }, //getRouterParam already defines id as a strisng no need to cast
-        include: { User: true, SignUps: true,}, // omit sensitive info
+        include: { User: true, SignUps: { include: { User: true } } },
       });
 
       if (!singleEvent) {
@@ -27,23 +28,11 @@ export default defineEventHandler(async (event) => {
         };
       }
 
-      // only admin/super can access archives
-      if (singleEvent.isArchived)
-      {
-        //const session = await getServerSession(event);
-        const session = await auth.api.getSession({
-              headers:  event.headers
-        })
-        const user = session?.user as User | undefined;
-
-        if (!user || (!["SUPER", "ADMIN"].includes(user.role) && user.id !== id)) {
-          throw createError({
-            statusCode: 403,
-            statusMessage: "Unauthenticated",
-          });
-        }
+      if (singleEvent.isArchived && !isUserAdmin(user)) {
+        setResponseStatus(event, 403);
+        return { error: "Forbidden." };
       }
-      const canViewBreakdown = user?.role === "SUPER" || user?.role === "ADMIN";
+
       const cc = countEventAttendees(singleEvent.SignUps);
       const rc = singleEvent.capacity == null ? null : Math.max(0, singleEvent.capacity - cc);
 
@@ -51,7 +40,8 @@ export default defineEventHandler(async (event) => {
       return {
         Event: {
           ...singleEvent,
-          SignUps: canViewBreakdown ? singleEvent.SignUps : singleEvent.SignUps.map(obscureSignupCounts),
+          User: visibleUser(singleEvent.User, user),
+          SignUps: singleEvent.SignUps.map(signup => visibleSignupWithUser(signup, user)),
           currentCapacity: cc,
           remainingCapacity: rc,
         },

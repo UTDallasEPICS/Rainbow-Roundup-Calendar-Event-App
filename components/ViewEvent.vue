@@ -171,15 +171,15 @@
                 >
                 <img
                     :src="
-                    userMap[signup.userId]?.profilePic || '/default-profile.png'
+                    signup.User?.profilePic || '/default-profile.png'
                     "
                     alt="Profile"
                     class="w-6 h-6 rounded-full object-cover flex-shrink-0"
                 />
                 <div>
                     <p class="font-medium text-indigo-600 hover:text-indigo-800">
-                    {{ userMap[signup.userId]?.firstname || "Unknown" }}
-                    {{ userMap[signup.userId]?.lastname || "" }}
+                    {{ signup.User?.firstname || "Unknown" }}
+                    {{ signup.User?.lastname || "" }}
 
                     <li v-if="signupGuestCount(signup) > 0" class="text-gray-400 ">
                       Plus one signups: {{ signupGuestCount(signup) }}
@@ -347,7 +347,6 @@ const eventId = props.eventId;
 // Event data
 const event = ref(null);
 const isLoading = ref(true);
-const userMap = ref({});
 
 // get local time string for edited events
 function toLocalISOString(date) {
@@ -378,15 +377,6 @@ async function loadEvent() {
       eventLong: eventdata.lng,
     });
 
-
-    if (eventdata.signUps?.length) {
-      const ids = new Set(eventdata.signUps.map((s) => s.userId));
-      const res = await $fetch("/api/user");
-      const users = res?.success ? res.Users : [];
-      userMap.value = Object.fromEntries(
-        users.filter((u) => ids.has(u.id)).map((u) => [u.id, u])
-      );
-    }
 
     isArchived.value = eventdata.isArchived
 

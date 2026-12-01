@@ -1,6 +1,7 @@
+import { visibleUser, visibleSignupWithUser } from "~/server/utils/userVisibility";
 // gets **UNARCHIVED** events
 
-import { countEventAttendees, obscureSignupCounts } from "~/server/utils/eventSignupCounts";
+import { countEventAttendees } from "~/server/utils/eventSignupCounts";
 import type { User } from "~/prisma/generated/client";
 import { auth } from "~/server/auth";
 export default defineEventHandler(async (event) => {
@@ -20,7 +21,7 @@ export default defineEventHandler(async (event) => {
         User: true, // Event creator
         SignUps: {
           include: {
-            User: { select: { id: true, firstname: true, profilePic: true } },
+            User: true,
           },
         }, // Who signed up
       },
@@ -30,14 +31,14 @@ export default defineEventHandler(async (event) => {
     });
 
     console.log('Events found:', events.length); // Debug log
-    const canViewBreakdown = user?.role === "SUPER" || user?.role === "ADMIN";
     const out = events.map((e) => {
       const cc = countEventAttendees(e.SignUps);
       const rc = e.capacity == null ? null : Math.max(0, e.capacity - cc);
 
       return {
         ...e,
-        SignUps: canViewBreakdown ? e.SignUps : e.SignUps.map(obscureSignupCounts),
+        User: visibleUser(e.User, user),
+        SignUps: e.SignUps.map(signup => visibleSignupWithUser(signup, user)),
         currentCapacity: cc,     
         remainingCapacity: rc,   
       };
@@ -95,7 +96,7 @@ export default defineEventHandler(async (event) => {
 //         User: true, // Event creator
 //         SignUps: {
 //           include: {
-//             User: { select: { id: true, firstname: true, profilePic: true } },
+//             User: true,
 //           },
 //         }, // Who signed up
 //       },

@@ -195,7 +195,7 @@ const isAdmin = computed(() => {
 console.log(isAdmin)
 
 const canViewPrivateFields = computed(() => {
-  return isSelf.value || isAdmin.value
+  return isSelf.value || ["SUPER", "ADMIN"].includes(session.user?.role)
 })
 
 // Computed bindings for user fields with safe fallback
@@ -248,7 +248,7 @@ const submitReport = async () => {
     await $fetch('/api/report', {
       method: 'POST',
       body: {
-        reportedUserId: userData.value?.id,
+        reportedUserId: route.params.id,
         description: reportDescription.value,
         isUsername: reportReason.value === 'Inappropriate Username',
         isProfilePic: reportReason.value === 'Inappropriate Profile Picture',

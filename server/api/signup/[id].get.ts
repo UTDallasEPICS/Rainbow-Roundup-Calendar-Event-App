@@ -1,72 +1,22 @@
-
-import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
+import { defineEventHandler, getRouterParam } from "h3";
 import { auth } from "~/server/auth";
-import { defineEventHandler } from "h3";
+import { visibleSignupWithUser } from "~/server/utils/userVisibility";
 
 export default defineEventHandler(async (event) => {
-  const prisma = event.context.prisma;
   const id = getRouterParam(event, "id");
-
-  try {
-
-    if (id) {
-
-      // check user level
-      const session = await auth.api.getSession({
-            headers:  event.headers
-      })
-      const user = session?.user as User | undefined;
-      // if user level too low, only include user name (no email etcetc)
-
-      let includeSettings = {}
-
-      if (!user || (!["SUPER", "ADMIN"].includes(user.role))) {
-        includeSettings = { Event: true, User: {
-          select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-            profilePic: true
-          }
-        } }
-      }
-      else {
-        includeSettings = { Event: true, User: true };
-          
-      }
-
-      // Fetch a single signup by ID with relations if needed (e.g., Event or User)
-        const singleSignup = await prisma.signUp.findUnique({
-        where: { id },
-        include: includeSettings, // Include relations like event and user
-      });
-      
-
-      
-
-      if (!singleSignup) {
-        setResponseStatus(event, 404);
-        return {
-          error: `No signup found with ID: ${id}`,
-        };
-      }
-      setResponseStatus(event, 200);
-      return {
-        SignUp: user?.role === "SUPER" || user?.role === "ADMIN"
-          ? singleSignup
-          : obscureSignupCounts(singleSignup),
-      };
-    } else {
-      setResponseStatus(event, 400);
-      return {
-        error: "include an ID in your query next time dipshit",
-      };
-    }
-  } catch (error) {
-    const errorMessage =
-      error instanceof Error ? error.message : "Unknown error occurred";
-    return {
-      error: `Error fetching signups: ${errorMessage}`,
-    };
+  if (!id) {
+    throw createError({ statusCode: 400, statusMessage: "Signup ID is required." });
   }
+
+  const session = await auth.api.getSession({ headers: event.headers });
+  const signup = await event.context.prisma.signUp.findUnique({
+    where: { id },
+    include: { Event: true, User: true },
+  });
+
+  if (!signup) {
+    throw createError({ statusCode: 404, statusMessage: "Signup not found." });
+  }
+
+  return { SignUp: visibleSignupWithUser(signup, session?.user) };
 });

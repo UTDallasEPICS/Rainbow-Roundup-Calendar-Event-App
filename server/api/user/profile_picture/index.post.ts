@@ -43,13 +43,7 @@ export default defineEventHandler(async (event) => {
   const filePath = path.join(fileDir, key);
   fs.writeFileSync(filePath, file.data);
 
-  const fileUrl = path.join(
-    // public should not be shown during dev, but this is going to be the same in prod!
-    "api",
-    "user",
-    session.user.id,
-    key,
-  );
+  const fileUrl = `/api/user/${session.user.id}/profile`;
 
   return { fileUrl: fileUrl };
 });

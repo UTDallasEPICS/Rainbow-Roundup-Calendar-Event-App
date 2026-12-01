@@ -1,8 +1,9 @@
 
 import { randomUUID } from "node:crypto";
 import { maxKids, parseKidBirthYears } from "~/server/utils/parseKidBirthYears";
+import { canViewUserDetails, isUserAdmin } from "~/server/utils/userVisibility";
 import { auth } from "~/server/auth"
-import type { User } from "../../../types/session";
+import type { User } from "../../../../types/session";
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     })
     const user = session?.user as User | undefined;
 
-    if (!user || (!["SUPER", "ADMIN"].includes(user.role) && user.id !== id)) {
+    if (!user || !canViewUserDetails(user, id)) {
       throw createError({
         statusCode: 403,
         statusMessage: "Unauthenticated",
@@ -33,6 +34,10 @@ export default defineEventHandler(async (event) => {
 
     if (body.kids !== undefined && user.id !== id) {
       throw createError({ statusCode: 403, statusMessage: "Only the account owner can edit kids." });
+    }
+
+    if ((body.role && user.role !== "SUPER") || (body.isBanned != null && !isUserAdmin(user))) {
+      throw createError({ statusCode: 403, statusMessage: "Forbidden." });
     }
 
     const kids = body.kids as { id?: string; birthYear: number | null }[] | undefined;
