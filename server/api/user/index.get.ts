@@ -1,3 +1,4 @@
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import type { User } from "~/prisma/generated/client";
 import { auth } from "~/server/auth";
 
@@ -20,7 +21,8 @@ export default defineEventHandler(async (event) => {
         PotentialOffenses: true,
       },
     });
-    if(!(user?.role === "SUPER" || user?.role === "ADMIN")){
+    const canViewBreakdown = user?.role === "SUPER" || user?.role === "ADMIN";
+    if (!canViewBreakdown) {
       users.forEach(iuser =>{
         iuser.email = "";
         iuser.phoneNum = "";
@@ -33,15 +35,13 @@ export default defineEventHandler(async (event) => {
         const epoch = new Date(0)
         iuser.createdAt = epoch
         iuser.updatedAt = epoch
-        iuser.SignUps.forEach(signup =>{
-          signup.plusOneAdults = signup.plusOneAdults + signup.plusOneKids
-          signup.plusOneKids = 0
-        })
       })
     }
     setResponseStatus(event, 200);
     return {
-      Users: users,
+      Users: canViewBreakdown
+        ? users
+        : users.map(iuser => ({ ...iuser, SignUps: iuser.SignUps.map(obscureSignupCounts) })),
     };
   } catch (error) {
     setResponseStatus(event, 500);

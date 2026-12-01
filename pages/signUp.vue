@@ -44,13 +44,13 @@
             v-model.number="numberOfKids"
             type="number"
             min="0"
-            max="50"
+            :max="maxKids"
           />
         </div>
 
         <div class="py-3" v-for="(_, index) in birthYears" :key="index">
           <label class="block text-md font-semibold text-gray-800 mb-2">Kid {{ index + 1 }} Birth Year</label>
-          <select v-model.number="birthYears[index]" class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-rr-sky transition">
+          <select v-model="birthYears[index]" class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-rr-sky transition">
             <option :value="null">
               Prefer not to answer
             </option>
@@ -78,9 +78,9 @@
         class="mt-8 w-full sm:w-[300px] py-4 px-6 text-xl text-white font-semibold bg-rr-magenta hover:bg-rr-magentaDark transition rounded-2xl">
         Register
       </button>
-      <!-- Success message -->
-      <div v-if="successMessage" class="text-red-600 mt-4 text-center">
-        {{ successMessage }}
+      <!-- Signup error -->
+      <div v-if="signupError" class="text-red-600 mt-4 text-center">
+        {{ signupError }}
       </div>
 
     </form>
@@ -91,7 +91,7 @@
 
 const router = useRouter();
 const numberOfKids = ref(0)
-const birthYears = ref<number[]>([])
+const birthYears = ref<(number | null)[]>([])
 
 const currentYear = new Date().getFullYear()
 const maxAge = 18
@@ -105,8 +105,7 @@ const years = computed(() =>
 )
 
 
-const errors = ref({});
-const successMessage = ref("");
+const signupError = ref("");
 const signupModel = ref({
   email: "",
   firstname: "",
@@ -117,38 +116,29 @@ const signupModel = ref({
 });
 
 const submitSignupForm = async () => {
-  errors.value = {};
-  signupModel.value.email = signupModel.value.email.toLowerCase();
-  const userDataToSubmit = { ...signupModel.value };
+  signupError.value = "";
   try {
-    const { data, error } = await useFetch("/api/user", { // todo: change to $fetch
+    await $fetch("/api/user", {
       method: "POST",
-      body: userDataToSubmit,
-      watch: false,
+      body: {
+        ...signupModel.value,
+        email: signupModel.value.email.toLowerCase(),
+        kidBirthYears: birthYears.value,
+      },
     });
-    if (!error.value) {
-      router.push("login");
-      successMessage.value = "A verification email has been sent to your address. Please check your inbox to complete registration.";
-    } else {
-      successMessage.value = 'Signup failed, check that you do not already have an account';
-      console.error("Error submitting signup form");
-      errors.value = { error: "Signup failed." };
-    }
-  } catch (err) {
-    console.error("Error submitting signup form", err);
-    errors.value = { error: "Something went wrong during signup." };
-
+    await router.push("/login");
+  } catch (error) {
+    signupError.value = "Signup failed. Check your details and try again.";
+    console.error("Error submitting signup form", error);
   }
 };
 
 watch(numberOfKids, (count) => {
-  const validCount = Math.min(maxKids, Math.max(0, count || 0));
-
+  const validCount = Math.min(maxKids, Math.max(0, Math.trunc(count || 0)));
   numberOfKids.value = validCount;
-  
   birthYears.value = Array.from(
-    { length: Math.max(0, count || 0)},
-    (_,i) => birthYears.value[i] ?? new Date().getFullYear()
-  )
-})
+    { length: validCount },
+    (_, index) => birthYears.value[index] ?? null,
+  );
+});
 </script>

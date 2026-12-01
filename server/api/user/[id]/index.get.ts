@@ -4,6 +4,7 @@ Cannot log in properly, profile page is not working, and data is not being popul
 SEEMS TO BE FIXED: 6/28
 */
 
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import { auth } from "~/server/auth"
 import type { User } from "../../../types/session";
 
@@ -38,7 +39,12 @@ export default defineEventHandler(async (event) => {
             firstname: true,
             lastname: true,
             email: true,
-            phoneNum: true,
+            Demographic: {
+              select: {
+                phoneNum: true,
+                kids: { select: { id: true, birthDate: true } },
+              },
+            },
             role: true,
             profilePic: true,
             SignUps: true,
@@ -55,6 +61,7 @@ export default defineEventHandler(async (event) => {
             SignUps: true,
             Reports: true,
             PotentialOffenses: true,
+            Demographic: { select: { phoneNum: true } },
           },
         });
       } else {
@@ -81,9 +88,20 @@ export default defineEventHandler(async (event) => {
           error: `No user found with ID: ${id}`,
         };
       }
+      if ("Demographic" in singleUser) {
+        const { Demographic, ...user } = singleUser;
+        return {
+          user: {
+            ...user,
+            phoneNum: Demographic?.phoneNum ?? null,
+            ...(id === currentUser.id && { Demographic }),
+          },
+        };
+      }
+
       setResponseStatus(event, 200);
       return {
-        user: singleUser,
+        user: { ...singleUser, SignUps: singleUser.SignUps.map(obscureSignupCounts) },
       };
     } else {
       setResponseStatus(event, 400);

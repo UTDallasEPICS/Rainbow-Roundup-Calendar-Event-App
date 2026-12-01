@@ -1,3 +1,4 @@
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import { defineEventHandler, setResponseStatus, getRouterParam, createError } from "h3";
 import type { User } from "../../../types/session";
 import { auth } from "~/server/auth"
@@ -46,9 +47,13 @@ export default defineEventHandler(async (event) => {
             });
         }
 
+        const canViewBreakdown = user.role === "SUPER" || user.role === "ADMIN";
         setResponseStatus(event, 200);
         return {
-            data: order, 
+            data: order?.event && !canViewBreakdown ? {
+                ...order,
+                event: { ...order.event, SignUps: order.event.SignUps.map(obscureSignupCounts) },
+            } : order,
         };
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";

@@ -1,7 +1,7 @@
 
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import { auth } from "~/server/auth";
 import { defineEventHandler } from "h3";
-import SignUp from "~/pages/signUp.vue";
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
@@ -52,7 +52,9 @@ export default defineEventHandler(async (event) => {
       }
       setResponseStatus(event, 200);
       return {
-        SignUp: singleSignup,
+        SignUp: user?.role === "SUPER" || user?.role === "ADMIN"
+          ? singleSignup
+          : obscureSignupCounts(singleSignup),
       };
     } else {
       setResponseStatus(event, 400);

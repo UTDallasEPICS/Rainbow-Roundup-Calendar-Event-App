@@ -1,3 +1,4 @@
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import type { User } from "~/prisma/generated/client";
 //import SignUp from "~/pages/signUp.vue";
 import { auth } from "~/server/auth";
@@ -37,15 +38,8 @@ export default defineEventHandler(async (event) =>{
             include: includeSettings
         })
         setResponseStatus(event, 200)
-        SignUps.forEach(signup => {
-            if (!(user?.role === "SUPER" || user?.role === "ADMIN")){
-            signup.plusOneAdults = signup.plusOneAdults + signup.plusOneKids
-            signup.plusOneKids = 0
-        }
-        //console.log(signup)
-        })
-        
-        return SignUps;
+        const canViewBreakdown = user?.role === "SUPER" || user?.role === "ADMIN";
+        return canViewBreakdown ? SignUps : SignUps.map(obscureSignupCounts);
     } catch (error) {
         setResponseStatus(event, 500);
         const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';

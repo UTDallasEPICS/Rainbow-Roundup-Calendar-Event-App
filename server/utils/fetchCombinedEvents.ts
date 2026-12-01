@@ -20,6 +20,9 @@ export interface LocalSignUp {
   id: string;
   userId: string;
   notifications: boolean;
+  totalGuests?: number;
+  plusOneAdults?: number;
+  plusOneKids?: number;
   user?: {
     id: string;
     email: string;

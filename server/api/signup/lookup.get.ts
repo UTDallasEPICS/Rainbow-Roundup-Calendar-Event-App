@@ -1,3 +1,4 @@
+import { obscureSignupCounts } from "~/server/utils/eventSignupCounts";
 import type { PrismaClient, User } from "~/prisma/generated/client";
 import { defineEventHandler, getQuery, setResponseStatus } from "h3";
 import { auth } from "~/server/auth";
@@ -49,14 +50,11 @@ export default defineEventHandler(async (event) => {
         error: `No signup found for userId=${userId} and eventId=${eventId}`,
       };
     }
-    if (!(user?.role === "SUPER" || user?.role === "ADMIN")){
-      signUp.plusOneAdults = signUp.plusOneAdults + signUp.plusOneKids
-      signUp.plusOneKids = 0
-    }
+    const canViewBreakdown = user?.role === "SUPER" || user?.role === "ADMIN";
 
     setResponseStatus(event, 200);
     return {
-      signUp,
+      signUp: canViewBreakdown ? signUp : obscureSignupCounts(signUp),
     };
   } catch (error) {
     const message =

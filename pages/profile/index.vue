@@ -57,9 +57,11 @@
     <button
       class="mb-6 px-4 py-2 bg-rr-red text-white rounded-xl hover:bg-red-600 transition"
       @click="toggleEditMode"
+      :disabled="!userData || saving"
     >
       {{ editMode ? "Save" : "Edit" }}
     </button>
+    <p v-if="saveError" role="alert" class="mb-4 text-center text-red-600">{{ saveError }}</p>
     <div class="w-full max-w-sm mx-auto px-4 flex flex-col">
       <div class="w-full">
         <label class="block text-sm font-medium text-gray-700">First Name</label>
@@ -177,7 +179,7 @@
         </div>
 
         <button
-          v-if="editMode"
+          v-if="editMode && kids.length < maxKids"
           type="button"
           class="px-4 py-2 rounded-xl bg-rr-red text-white hover:bg-red-600 transition"
           @click="addKid"
@@ -263,6 +265,8 @@
 import { ref, computed } from "vue";
 import { authClient } from "~/composables/auth";
 const editMode = ref(false);
+const saving = ref(false);
+const saveError = ref("");
 definePageMeta({
   ssr: false   // page will be rendered purely on the client. I put this here since it keeps trying to render server side, breaking the auth
 })
@@ -282,12 +286,19 @@ const kids = ref([]);
 
 const currentYear = new Date().getFullYear();
 const maxAge = 18;
-const maxKids = 5;
+const maxKids = 50;
 
-const years = Array.from(
-  { length: maxAge + 1 },
-  (_, i) => currentYear - i
-);
+const years = computed(() => [...new Set([
+  ...Array.from({ length: maxAge + 1 }, (_, i) => currentYear - i),
+  ...kids.value.flatMap(kid => kid.birthYear == null ? [] : [kid.birthYear]),
+])].sort((a, b) => b - a));
+
+const loadKids = (demographic) => {
+  kids.value = (demographic?.kids ?? []).map(({ id, birthDate }) => ({
+    id,
+    birthYear: birthDate ? new Date(birthDate).getUTCFullYear() : null,
+  }));
+};
 
 const addKid = () => {
   if (kids.value.length >= maxKids) return;
@@ -306,11 +317,12 @@ const userData = ref(null);
 const fetchUser = async () => { // This ensures that the api is called and the form filled only when the session is fully loaded
   try {
 
-    const { user: response, error } = await $fetch(`/api/user/${session?.session.userId}`, {method: "GET"})
+    const { user: response } = await $fetch(`/api/user/${session?.session.userId}`, {method: "GET"})
     userData.value = response;
     firstName.value = userData.value?.firstname;
     lastName.value = userData.value?.lastname;
-    phoneNum.value = userData.value?.phoneNum;
+    phoneNum.value = response.Demographic?.phoneNum ?? "";
+    loadKids(response.Demographic);
     email.value = userData.value?.email;
     profilePic.value = userData?.value?.profilePic;
     emailNotif.value = userData?.value?.emailNotif;
@@ -389,9 +401,8 @@ async function uploadProfilePic(file) {
 }
 
 const toggleEditMode = async () => {
-  if (editMode.value) {
-    await saveAccount();
-  }
+  if (!userData.value || saving.value) return;
+  if (editMode.value && !await saveAccount()) return;
   editMode.value = !editMode.value;
 };
 
@@ -412,13 +423,15 @@ const logout = async () => {
 };
 
 const saveAccount = async () => {
+  saving.value = true;
+  saveError.value = "";
   try {
 
     if (file.value) {
       profilePic.value = await uploadProfilePic(file.value);
     }
 
-    await $fetch(`/api/user/${session.session.userId}`, {
+    const { user } = await $fetch(`/api/user/${session.session.userId}`, {
       method: "PUT",
       body: {
         firstname: firstName.value,
@@ -427,11 +440,17 @@ const saveAccount = async () => {
         profilePic: profilePic.value,
         emailNotif: emailNotif.value,
         nativeNotif: nativeNotif.value,
+        kids: kids.value,
       },
     });
+    loadKids(user.Demographic);
+    return true;
   } catch (e) {
     console.error("Save failed", e);
-    return e;
+    saveError.value = "Could not save your profile. Please try again.";
+    return false;
+  } finally {
+    saving.value = false;
   }
 };
 </script>
