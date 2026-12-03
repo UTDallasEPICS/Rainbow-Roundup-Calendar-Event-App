@@ -96,78 +96,6 @@ async function main() {
             picture: '/images/kimberly.png',
         }
       })
-    } 
-  
-  const melodySmith = await prisma.leadershipTeam.findFirst({
-    where: {
-      name: 'Melody Smith'
-    }
-  })
-
-  if (!melodySmith) {
-    await prisma.leadershipTeam.create
-      ({
-        data: {
-            name: 'Melody Smith',
-            role: 'President',
-            description: 'Melody Smith has been an active leader in promoting LGBTQ+ inclusion and awareness in communities across the state.',
-            picture: '/images/melody.png',
-        }
-      })
-    }
-  
-  const ashley = await prisma.leadershipTeam.findFirst({
-    where: {
-      name: 'Ashley'
-    }
-  })
-
-  if (!ashley) {
-    await prisma.leadershipTeam.create
-      ({
-        data: {
-            name: 'Ashley',
-            role: 'Vice President',
-            description: 'Hello All! My name is Ashley, I am married to the love of my life, Elsa and we have 3 beautiful kids. I am a Bachelor prepared RN of 16 years and am currently a Nurse Manager at Parkland Hospital in critical care services. My family and I love the mission and values of Rainbow Roundup and love all the memories we have made.',
-            picture: '/images/ashley.png',
-        }
-      })
-    }
-  
-  const raganMcCoy = await prisma.leadershipTeam.findFirst({
-    where: {
-      name: 'Ragan McCoy'
-    }
-  })
-
-  if (!raganMcCoy) {
-    await prisma.leadershipTeam.create
-      ({
-        data: {
-            name: 'Ragan McCoy',
-            role: 'Treasurer',
-            description: 'Ragan is a trusted tax advisor and leads Rainbow Roundup in all financial matters. She has a long history of providing guidance to businesses and individuals in making important decisions related to limiting tax exposure and maximizing cash flow.',
-            picture: '/images/ragan.png',
-        }
-      })
-    }
-  
-  const lauraHogan = await prisma.leadershipTeam.findFirst({
-    where: {
-      name: 'Laura Hogan'
-    }
-  })
-
-  if (!lauraHogan) {
-    await prisma.leadershipTeam.create
-      ({
-        data: {
-            name: 'Laura Hogan',
-            role: 'Secretary',
-            description: 'Laura is a trusted leader in the LGBT community and was named a Future Pioneer by the Dallas Voice. Since 2004, she has owned and operated Benchmark Legal Media, which provides creative and practical solutions for litigation technology. Laura has worked with many high profile clients, including Disney, Oprah Winfrey, GM, Viacom and MTV.',
-            picture: '/images/laura.png',
-        }
-      })
     }
 
   if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'prod') {
@@ -295,33 +223,6 @@ async function main() {
       }
       console.log(`Signed up ${testUsers.length} test users to the event ${eventId}.`);
     }
-
-    // Test Merchandise
-    const testItemId = 'test-item-1';
-    const testItem = await prisma.abstractItem.findUnique({
-      where: { id: testItemId }
-    });
-
-    if (!testItem) {
-      await prisma.abstractItem.create({
-        data: {
-          id: testItemId,
-          name: 'Test T-Shirt',
-          price: 20.0,
-          description: 'A test t-shirt',
-          pickupAvailable: true,
-          ItemVariants: {
-            create: [
-              { size: 'M', availability: true, stockRemaining: 10 },
-              { size: 'L', availability: true, stockRemaining: 15 }
-            ]
-          }
-        }
-      });
-    }
-  }
-
-  console.log('Seeding finished.')
 }
 
 main()
