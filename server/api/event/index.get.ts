@@ -48,7 +48,7 @@ export default defineEventHandler(async (event) => {
       },
     });
 
-    console.log('Events found:', events.length); // Debug log
+    // console.log('Events found:', events.length); // Debug log
     if(!(user?.role === "SUPER" || user?.role === "ADMIN")){
       events.forEach(iEvent => {
       iEvent.SignUps.forEach( signup => {

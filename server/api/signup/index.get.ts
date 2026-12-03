@@ -42,7 +42,6 @@ export default defineEventHandler(async (event) =>{
             signup.plusOneAdults = signup.plusOneAdults + signup.plusOneKids
             signup.plusOneKids = 0
         }
-        //console.log(signup)
         })
         
         return SignUps;

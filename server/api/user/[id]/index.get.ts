@@ -14,9 +14,6 @@ export default defineEventHandler(async (event) => {
       headers:  event.headers
   })
   const currentUser = session?.user as User | undefined;
-  // DEBUGGING
-  // console.log('debug: ', currentUser)
-  // console.log('trying to access id data')
 
   try {
     let singleUser;
