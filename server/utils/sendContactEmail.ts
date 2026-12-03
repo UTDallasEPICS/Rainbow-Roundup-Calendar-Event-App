@@ -6,7 +6,6 @@ export const sendContactEmail = async (name: string, email: string, message: str
     const config = useRuntimeConfig();
     
     const transporter = getTransport(); // the util we have for this contains the actual transport options we need.
-    console.log("2 trasnp.");
     
     const mailOptions = {
         from: config.smtpFrom || "rainbow-roundup@npts.tech",

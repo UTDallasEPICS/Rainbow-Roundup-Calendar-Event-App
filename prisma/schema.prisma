@@ -192,6 +192,14 @@ model PendingUser {
   expires    DateTime @default(now())
 }
 
+model LeadershipTeam {
+  id            String @id @default(uuid())
+  name          String
+  role          String
+  description   String
+  picture       String?
+}
+
 enum Role {
   USER
   ADMIN

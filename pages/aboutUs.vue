@@ -1,5 +1,12 @@
 <template>
   <div class="min-h-screen bg-rr-offWhite text-gray-800 font-sans p-6 md:p-12">
+    <EditMember
+      v-if="isMemberModalOpen && selectedMember"
+      :member="selectedMember"
+      @close-window="closeMemberModal()"
+      @member-created="addMember"
+      @member-updated="updateMember"
+    />
     <header
       class="bg-rr-sky rounded-3xl shadow-lg text-center px-8 py-14 mb-12 text-black"
     >
@@ -12,101 +19,220 @@
       </p>
     </header>
 
-    <div class="grid grid-cols-1 gap-10">
-      <div
-        v-for="person in people"
-        :key="person.name"
-        class="bg-white border-2 border-gray-200 rounded-3xl shadow-xl hover:shadow-2xl transition-shadow"
-      >
-        <div
-          class="flex items-center justify-between p-6 cursor-pointer"
-          @click="toggleBio(person)"
-        >
-          <div class="flex items-center gap-6">
-            <img
-              :src="person.image"
+    <div v-if="!isLoading" class="grid grid-cols-1 gap-10">
+      <div v-if="isError">
+        {{  errorMessage }}
+      </div>
+      <template v-else>
+        <div v-for="person in people" :key="person.id" class="flex items-start gap-3">
+          <div class="mt-6 shrink-0 flex flex-col items-center gap-2">
+            <button
+              v-if="userData?.role === 'SUPER'"
+              type="button"
+              class="text-rr-magenta hover:text-rr-purple focus:outline-none"
+              @click="openMemberModal(person)"
+            >
+              <PencilIcon class="h-5 w-5" />
+            </button>
+            <button
+              v-if="userData?.role === 'SUPER'"
+              type="button"
+              class="justify-self-center rounded-full bg-rr-red px-5 py-2 text-2xl font-bold text-white shadow hover:bg-rr-red"
+              @click="deleteMember(person.id)"
+            >
+              <span>-</span>
+            </button>
+          </div>
+          <div class="flex-1 bg-white border-2 border-gray-200 rounded-3xl shadow-xl hover:shadow-2xl transition-shadow">
+          <div
+            class="flex items-center justify-between p-6 cursor-pointer"
+            @click="toggleBio(person)"
+          >
+            <div class="flex items-center gap-6">
+              <img v-if="person.picture"
+              :src="person.picture"
               alt="Profile picture"
               class="w-20 h-20 rounded-full object-cover border-4 border-rr-sky"
-            />
-            <div>
-              <h2 class="text-2xl font-bold text-gray-900">
-                {{ person.name }}
-              </h2>
-              <p class="text-lg text-gray-600">{{ person.title }}</p>
+              />
+              <div v-else class="w-20 h-20 rounded-full border-4 border-rr-sky bg-gray-100"></div>
+
+              <div>
+                <h2 class="text-2xl font-bold text-gray-900">
+                  {{ person.name }}
+                </h2>
+                <p class="text-lg text-gray-600">{{ person.role }}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-4">
+              <button
+                type="button"
+                class="text-3xl text-rr-magenta focus:outline-none"
+              >
+                {{ person.showBio ? "▲" : "▼" }}
+              </button>
             </div>
           </div>
-          <button class="text-3xl text-rr-magenta focus:outline-none">
-            {{ person.showBio ? "▲" : "▼" }}
-          </button>
+          <transition name="fade">
+            <div
+              v-if="person.showBio"
+              class="p-6 pt-0 text-lg text-gray-700 leading-relaxed"
+            >
+              {{ person.description }}
+            </div>
+          </transition>
         </div>
-        <transition name="fade">
-          <div
-            v-if="person.showBio"
-            class="p-6 pt-0 text-lg text-gray-700 leading-relaxed"
-          >
-            {{ person.bio }}
-          </div>
-        </transition>
-      </div>
+        </div>
+
+        <button
+          v-if="userData?.role === 'SUPER'"
+          type="button"
+          class="justify-self-center rounded-full bg-rr-magenta px-5 py-2 text-2xl font-bold text-white shadow hover:bg-rr-purple"
+          @click="openAddMember()"
+        >
+          <span>+</span>
+        </button>
+      </template>
+    </div>
+    <div v-else>
+      Loading members...
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref } from "vue";
+import { PencilIcon } from "@heroicons/vue/24/outline";
 
-//interface for a person
+import { authClient } from "~/composables/auth"
+const { data: session } = await authClient.getSession();
+const userData = session?.user;
+
 interface Person {
+  id: string;
   name: string;
-  title: string;
-  bio: string;
-  image: string;
+  role: string;
+  description: string;
+  picture: string | null;
   showBio: boolean;
 }
 
-//hard-coded in the infrormation
-const people = ref<Person[]>([
-  {
-    name: "Kimberly Kantor",
-    title: "Executive Director",
-    bio: "Kimberly Kantor is an Adapted Physical Education Consultant for school districts across North Texas (Region X). Focusing on students with special needs in physical education and recreation, she dedicates time to helping students celebrate their accomplishments and showcase their athletic abilities.",
-    image: "/images/kimberly.png",
-    showBio: false,
-  },
-  {
-    name: "Melody Smith",
-    title: "President",
-    bio: "Melody Smith has been an active leader in promoting LGBTQ+ inclusion and awareness in communities across the state.",
-    image: "/images/melody.png",
-    showBio: false,
-  },
-  {
-    name: "Ashley",
-    title: "Vice President",
-    bio: "Hello All! My name is Ashley, I am married to the love of my life, Elsa and we have 3 beautiful kids. I am a Bachelor prepared RN of 16 years and am currently a Nurse Manager at Parkland Hospital in critical care services. My family and I love the mission and values of Rainbow Roundup and love all the memories we have made.",
-    image: "/images/ashley.png",
-    showBio: false,
-  },
-  {
-    name: "Ragan McCoy",
-    title: "Treasurer",
-    bio: "Ragan is a trusted tax advisor and leads Rainbow Roundup in all financial matters. She has a long history of providing guidance to businesses and individuals in making important decisions related to limiting tax exposure and maximizing cash flow.",
-    image: "/images/ragan.png",
-    showBio: false,
-  },
-  {
-    name: "Laura Hogan",
-    title: "Secretary",
-    bio: "Laura is a trusted leader in the LGBT community and was named a Future Pioneer by the Dallas Voice. Since 2004, she has owned and operated Benchmark Legal Media, which provides creative and practical solutions for litigation technology. Laura has worked with many high profile clients, including Disney, Oprah Winfrey, GM, Viacom and MTV.",
-    image: "/images/laura.png",
-    showBio: false,
-  },
-]);
+const isLoading = ref(true);
+const isError = ref(false);
+const errorMessage = ref("");
+
+const people = ref<Person[]>([]);
+
+const selectedMember = ref<Omit<Person, 'showBio'> | null>(null);
+
+const isMemberModalOpen = ref(false);
+
+// fetch team members
+try {
+  const { data: response } = await useFetch<{
+    data: Omit<Person, "showBio">[];
+  }>(
+    "/api/aboutUs/",
+    { method: "GET" }
+  );
+
+  const members = response.value?.data ?? [];
+
+  for (const member of members) {
+    people.value.push({
+      id: member.id,
+      name: member.name,
+      role: member.role,
+      description: member.description,
+      picture: member.picture,
+      showBio: false
+    });
+  }
+}
+catch (error) {
+    console.error("Could not fetch items: ", error);
+    isError.value = true;
+    errorMessage.value = "Could not fetch items: " + error;
+}
+finally
+{
+    isLoading.value = false;
+}
 
 //showBio toggles between the arrow state, it simply inverts it
 const toggleBio = (person: Person) => {
   person.showBio = !person.showBio;
 };
+
+function openAddMember() {
+  const newMember = {
+      id: "",
+      name: "",
+      role: "",
+      description: "",
+      picture: "",
+    }
+
+    selectedMember.value = newMember;
+
+    
+    isMemberModalOpen.value = true;
+}
+
+function openMemberModal(selected : Person) {
+  selectedMember.value = {
+    id: selected.id,
+    name: selected.name,
+    role: selected.role,
+    description: selected.description,
+    picture: selected.picture ?? ""
+  };
+  isMemberModalOpen.value = true;
+}
+
+function closeMemberModal() {
+  isMemberModalOpen.value = false;
+}
+
+function addMember(newMember: Omit<Person, 'showBio'>) {
+
+  const newMemberWithShowBio: Person = {
+    ...newMember,
+    showBio: false
+  };
+
+  people.value.push(newMemberWithShowBio);
+
+  isMemberModalOpen.value = false;
+}
+
+function updateMember(updatedMember: Omit<Person, 'showBio'>) {
+  const index = people.value.findIndex((person) => person.id === updatedMember.id);
+
+  if (index !== -1) {
+    people.value[index] = {
+      ...people.value[index],
+      ...updatedMember,
+    };
+  }
+
+  isMemberModalOpen.value = false;
+}
+
+async function deleteMember(memberId: string) {
+  if (confirm("Are you sure you want to delete this member?") == true) {
+    try {
+      const result = await $fetch(`/api/aboutUs/${memberId}`, {
+        method: "DELETE",
+      });
+
+      // Remove the member from the local state
+      people.value = people.value.filter((person) => person.id !== memberId);
+    } catch(err) {
+      alert("Failed to remove member. Please try again.");
+      console.error("Failed to remove member:", err);
+    }
+  }
+}
 </script>
 
 <style>

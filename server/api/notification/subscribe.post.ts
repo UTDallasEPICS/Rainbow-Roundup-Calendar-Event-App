@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
     headers:  event.headers
   })
   const user = session?.user as User | undefined;
-  console.log(session);
+  // console.log(session);
   const body = await readBody(event);
   const subscription = body as Subscription;
   if (typeof subscription == undefined) {
