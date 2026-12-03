@@ -1,7 +1,7 @@
 <template>
   <div class="min-h-screen bg-rr-offWhite text-gray-800 font-sans p-6 md:p-12">
     <EditMember
-      v-if="isMemberModalOpen"
+      v-if="isMemberModalOpen && selectedMember"
       :member="selectedMember"
       @close-window="closeMemberModal()"
       @member-created="addMember"
@@ -112,7 +112,7 @@ interface Person {
   name: string;
   role: string;
   description: string;
-  picture?: string;
+  picture: string | null;
   showBio: boolean;
 }
 

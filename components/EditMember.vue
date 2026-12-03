@@ -90,25 +90,46 @@
     </div>
 </template>
 
-<script setup>
-const props = defineProps(['member']);
-const emit = defineEmits(["closeWindow", "memberCreated", "memberUpdated"]);
-const selectedPhoto = ref(null);
+<script setup lang="ts">
+import { FetchError } from "ofetch";
+
+interface Member {
+    id: string;
+    name: string;
+    role: string;
+    description: string;
+    picture: string | null;
+}
+
+const props = defineProps<{
+    member: Member;
+}>();
+
+const emit = defineEmits<{
+    closeWindow: [];
+    memberCreated: [member: Member];
+    memberUpdated: [member: Member];
+}>();
+
+const selectedPhoto = ref<File | null>(null);
 const selectedPhotoUrl = ref("");
 const pictureRemoved = ref(false);
 const isSaving = ref(false);
-const createdMember = ref(null);
-const savedMember = ref(null);
+const createdMember = ref<Member | null>(null);
+const savedMember = ref<Member | null>(null);
 const picturePreview = computed(() => selectedPhotoUrl.value || (pictureRemoved.value ? "" : props.member.picture || ""));
 
-function clearSelectedPhoto() {
+function clearSelectedPhoto() : void {
     if (selectedPhotoUrl.value) URL.revokeObjectURL(selectedPhotoUrl.value);
     selectedPhoto.value = null;
     selectedPhotoUrl.value = "";
 }
 
-function handleFileChange(event) {
+function handleFileChange(event: Event) : void {
     const input = event.target;
+
+    if (!(input instanceof HTMLInputElement)) return;
+
     const file = input.files?.[0];
     if (!file) return;
 
@@ -125,7 +146,7 @@ function handleFileChange(event) {
     input.value = "";
 }
 
-function removePicture() {
+function removePicture() : void {
     clearSelectedPhoto();
     pictureRemoved.value = true;
 }
@@ -145,7 +166,7 @@ const editedMember = reactive({
     role: props.member.role,
     description: props.member.description,
 });
-function closeWindow() {
+function closeWindow() : void {
     if (isSaving.value) return;
     if (createdMember.value) emit("memberCreated", savedMember.value || createdMember.value);
     else if (savedMember.value) emit("memberUpdated", savedMember.value);
@@ -153,20 +174,20 @@ function closeWindow() {
     emit("closeWindow");
 }
 
-async function saveChanges() {
+async function saveChanges() : Promise<void> {
     if (isSaving.value) return;
     isSaving.value = true;
     try {
-        let member;
+        let member : Member;
         const memberId = createdMember.value?.id || props.member.id;
         if (memberId) {
-            member = await $fetch(`/api/aboutUs/${memberId}`, {
+            member = await $fetch<Member>(`/api/aboutUs/${memberId}`, {
                 method: "PUT",
                 body: editedMember
             });
         }
         else {
-            member = await $fetch(`/api/aboutUs/`, {
+            member = await $fetch<Member>(`/api/aboutUs/`, {
                 method: "POST",
                 body: editedMember
             });
@@ -177,9 +198,9 @@ async function saveChanges() {
         if (selectedPhoto.value) {
             const form = new FormData();
             form.append("file", selectedPhoto.value);
-            member = await $fetch(`/api/aboutUs/${member.id}/picture`, { method: "POST", body: form });
+            member = await $fetch<Member>(`/api/aboutUs/${member.id}/picture`, { method: "POST", body: form });
         } else if (pictureRemoved.value && member.picture) {
-            member = await $fetch(`/api/aboutUs/${member.id}/picture`, { method: "DELETE" });
+            member = await $fetch<Member>(`/api/aboutUs/${member.id}/picture`, { method: "DELETE" });
         }
         savedMember.value = member;
 
@@ -195,13 +216,24 @@ async function saveChanges() {
     }
     catch (error) {
         console.error("Error saving changes:", error);
-        alert(error?.data?.statusMessage || error?.message || "Error saving changes. Please try again.");
+
+        if (error instanceof FetchError) {
+            alert(
+                error.data?.statusMessage ||
+                error.message ||
+                "Error saving changes. Please try again."
+            );
+        } else if (error instanceof Error) {
+            alert(error.message);
+        } else {
+            alert("Error saving changes. Please try again.");
+        }
     } finally {
         isSaving.value = false;
     }
 }
 
-async function cancelEdit() {
+async function cancelEdit() : Promise<void> {
     editedMember.id = props.member.id
     editedMember.name = props.member.name
     editedMember.role = props.member.role
