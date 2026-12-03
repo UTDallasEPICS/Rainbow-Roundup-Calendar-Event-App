@@ -119,13 +119,13 @@ const createdMember = ref<Member | null>(null);
 const savedMember = ref<Member | null>(null);
 const picturePreview = computed(() => selectedPhotoUrl.value || (pictureRemoved.value ? "" : props.member.picture || ""));
 
-function clearSelectedPhoto() : void {
+const clearSelectedPhoto = () : void => {
     if (selectedPhotoUrl.value) URL.revokeObjectURL(selectedPhotoUrl.value);
     selectedPhoto.value = null;
     selectedPhotoUrl.value = "";
-}
+};
 
-function handleFileChange(event: Event) : void {
+const handleFileChange = (event: Event) : void => {
     const input = event.target;
 
     if (!(input instanceof HTMLInputElement)) return;
@@ -144,12 +144,12 @@ function handleFileChange(event: Event) : void {
         pictureRemoved.value = false;
     }
     input.value = "";
-}
+};
 
-function removePicture() : void {
+const removePicture = () : void => {
     clearSelectedPhoto();
     pictureRemoved.value = true;
-}
+};
 
 onUnmounted(clearSelectedPhoto);
 
@@ -166,15 +166,15 @@ const editedMember = reactive({
     role: props.member.role,
     description: props.member.description,
 });
-function closeWindow() : void {
+const closeWindow = () : void => {
     if (isSaving.value) return;
     if (createdMember.value) emit("memberCreated", savedMember.value || createdMember.value);
     else if (savedMember.value) emit("memberUpdated", savedMember.value);
     clearSelectedPhoto();
     emit("closeWindow");
-}
+};
 
-async function saveChanges() : Promise<void> {
+const saveChanges = async () : Promise<void> => {
     if (isSaving.value) return;
     isSaving.value = true;
     try {
@@ -231,16 +231,16 @@ async function saveChanges() : Promise<void> {
     } finally {
         isSaving.value = false;
     }
-}
+};
 
-async function cancelEdit() : Promise<void> {
+const cancelEdit = async () : Promise<void> => {
     editedMember.id = props.member.id
     editedMember.name = props.member.name
     editedMember.role = props.member.role
     editedMember.description = props.member.description
     clearSelectedPhoto();
     pictureRemoved.value = false;
-}
+};
 
 
 </script>
