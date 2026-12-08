@@ -42,8 +42,6 @@ export default defineEventHandler(async (event) => {
       data: { isArchived: true }
     })
 
-    console.log("UPDATED")
-
     setResponseStatus(event, 200)
     return {
       message: 'Report deleted successfully',

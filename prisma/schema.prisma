@@ -67,8 +67,20 @@ model Event {
   // Relation to SignUps
   SignUps          SignUp[]
 
+  // Images displayed in the event card
+  EventImages      EventImage[]
+
   // holds all the array to be picked up at a particular event
   orders    Order[]  // back relation
+}
+
+model EventImage {
+  id        String   @id @default(uuid())
+  url       String
+  eventId   String
+  createdAt DateTime @default(now())
+
+  Event     Event    @relation(fields: [eventId], references: [id])
 }
 
 model SignUp {
@@ -179,6 +191,14 @@ model PendingUser {
   profilePic String   @default("/default-profile.png")
   token      String   @unique
   expires    DateTime @default(now())
+}
+
+model LeadershipTeam {
+  id            String @id @default(uuid())
+  name          String
+  role          String
+  description   String
+  picture       String?
 }
 
 enum Role {

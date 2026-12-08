@@ -18,7 +18,7 @@ export default defineEventHandler(async (event) => {
       // Fetch a single event by ID with relations (admin and signUps)
       const singleEvent = await prisma.event.findUnique({
         where: { id }, //getRouterParam already defines id as a strisng no need to cast
-        include: { User: true, SignUps: { include: { User: true } } },
+        include: { User: true, SignUps: { include: { User: true } }, EventImages: true, }, // omit sensitive info
       });
 
       if (!singleEvent) {

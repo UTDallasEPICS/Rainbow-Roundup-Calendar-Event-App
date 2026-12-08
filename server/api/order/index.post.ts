@@ -71,7 +71,6 @@ export default defineEventHandler(async (event) => {
                     error: "One or more items in this order are not available for pickup.",
                 };
             }
-           console.log('Remember to uncomment the restriction forcing an event ID for pickup orders')
         }
         if(body.orderType === "DELIVERY"){
             

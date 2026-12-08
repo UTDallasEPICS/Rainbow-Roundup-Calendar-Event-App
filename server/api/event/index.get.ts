@@ -23,16 +23,27 @@ export default defineEventHandler(async (event) => {
           include: {
             User: true,
           },
-        }, // Who signed up
+        },
+        EventImages: true, // Images displayed in the event card
+         // Who signed up
       },
       orderBy: {
         startTime: "desc",
       },
     });
-
+    
+        // console.log('Events found:', events.length); // Debug log
+    if(!(user?.role === "SUPER" || user?.role === "ADMIN")){
+      events.forEach(iEvent => {
+      iEvent.SignUps.forEach( signup => {
+        signup.plusOneAdults = (signup.plusOneAdults ?? 0) + (signup.plusOneKids ?? 0);
+        signup.plusOneKids = 0
+      })
+    })
+    }
     console.log('Events found:', events.length); // Debug log
     const out = events.map((e) => {
-      const cc = countEventAttendees(e.SignUps);
+      const cc = countEventAttendees(e.SignUps); // count capacity
       const rc = e.capacity == null ? null : Math.max(0, e.capacity - cc);
 
       return {

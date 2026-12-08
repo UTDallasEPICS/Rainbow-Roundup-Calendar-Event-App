@@ -4,9 +4,6 @@ import type { User } from "../../../../types/session";
 
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
-  if (!id) {
-    throw createError({ statusCode: 400, statusMessage: "User ID is required." });
-  }
 
   const session = await auth.api.getSession({ headers: event.headers });
   const viewer = session?.user as User | undefined;
