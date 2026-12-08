@@ -1,25 +1,9 @@
+import { visibleUser, visibleSignupWithUser } from "~/server/utils/userVisibility";
 // gets **UNARCHIVED** events
 
+import { countEventAttendees } from "~/server/utils/eventSignupCounts";
 import type { User } from "~/prisma/generated/client";
 import { auth } from "~/server/auth";
-//created the type for labeling variables for computing the Capacity signup function. If you dont like this lmk.
-type SignUpCounts = {
-  plusOneKids: number;
-  plusOneAdults: number;
-};
-function computeCC_SignUp(signUps: SignUpCounts[]): number {
-  const baseAttendees = signUps.length;
-  const totalPlusOneKids = signUps.reduce(
-    (total, signup) => total + (signup.plusOneKids ?? 0),
-    0
-  );
-  const totalPlusOneAdults = signUps.reduce(
-    (total, signup) => total + (signup.plusOneAdults ?? 0),
-    0
-  );
-  return baseAttendees + totalPlusOneKids + totalPlusOneAdults;
-}
-
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
   const session = await auth.api.getSession({
@@ -37,7 +21,7 @@ export default defineEventHandler(async (event) => {
         User: true, // Event creator
         SignUps: {
           include: {
-            User: { select: { id: true, firstname: true, profilePic: true } },
+            User: true,
           },
         },
         EventImages: true, // Images displayed in the event card
@@ -47,8 +31,8 @@ export default defineEventHandler(async (event) => {
         startTime: "desc",
       },
     });
-
-    // console.log('Events found:', events.length); // Debug log
+    
+        // console.log('Events found:', events.length); // Debug log
     if(!(user?.role === "SUPER" || user?.role === "ADMIN")){
       events.forEach(iEvent => {
       iEvent.SignUps.forEach( signup => {
@@ -57,13 +41,15 @@ export default defineEventHandler(async (event) => {
       })
     })
     }
-
-      const out = events.map((e) => {
-      const cc = computeCC_SignUp(e.SignUps);
+    console.log('Events found:', events.length); // Debug log
+    const out = events.map((e) => {
+      const cc = countEventAttendees(e.SignUps); // count capacity
       const rc = e.capacity == null ? null : Math.max(0, e.capacity - cc);
 
       return {
         ...e,
+        User: visibleUser(e.User, user),
+        SignUps: e.SignUps.map(signup => visibleSignupWithUser(signup, user)),
         currentCapacity: cc,     
         remainingCapacity: rc,   
       };
@@ -121,7 +107,7 @@ export default defineEventHandler(async (event) => {
 //         User: true, // Event creator
 //         SignUps: {
 //           include: {
-//             User: { select: { id: true, firstname: true, profilePic: true } },
+//             User: true,
 //           },
 //         }, // Who signed up
 //       },

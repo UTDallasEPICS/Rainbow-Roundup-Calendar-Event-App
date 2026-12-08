@@ -28,11 +28,13 @@ export interface LocalSignUp {
   id: string;
   userId: string;
   notifications: boolean;
-  user?: {
-    id: string;
-    email: string;
+  totalGuests?: number;
+  plusOneAdults?: number;
+  plusOneKids?: number;
+  User?: {
     firstname: string;
     lastname: string;
+    profilePic?: string;
   };
 }
 

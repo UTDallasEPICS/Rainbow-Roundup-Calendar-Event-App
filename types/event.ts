@@ -30,8 +30,9 @@ export interface SignUp {
     userId: string
     eventId: string
     Notifications: boolean
-    plusOneAdults: number
-    plusOneKids: number
+    totalGuests?: number
+    plusOneAdults?: number
+    plusOneKids?: number
     User: User
 }
 

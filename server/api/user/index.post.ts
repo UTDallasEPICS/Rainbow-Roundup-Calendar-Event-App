@@ -1,17 +1,19 @@
-import { auth, authClient } from '~/server/auth'; // leaving this import here just in case
+import { randomUUID } from 'node:crypto';
+import { parseKidBirthYears } from '~/server/utils/parseKidBirthYears';
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
   const body = await readBody(event);
 
-  const expires = new Date(Date.now() + 1000 * 60 * 10); // 10 minutes from now
+  const birthDates = parseKidBirthYears(body.kidBirthYears);
+  const phoneNum = body.phoneNum?.trim() || null;
 
   try {
     const existingUser = await prisma.user.findUnique({
       where: { email: body.email },
     });
-    const existingPhone = await prisma.user.findUnique({
-      where: { phoneNum: body.phoneNum },
+    const existingPhone = phoneNum && await prisma.demographics.findUnique({
+      where: { phoneNum },
     });
 
     if (existingUser) {
@@ -27,18 +29,23 @@ export default defineEventHandler(async (event) => {
         email: body.email,
         firstname: body.firstname,
         lastname: body.lastname,
-        phoneNum: body.phoneNum || null,
+        Demographic: {
+          create: {
+            phoneNum,
+            kids: {
+              create: birthDates?.map(birthDate => ({ id: randomUUID(), birthDate })),
+            },
+          },
+        },
         profilePic: body.profilePic || "/default-profile.png",
         emailNotif: false,
       },
     });
 
-    // note: due to better auth migration, sending an email verification email is no longer needed.
-
-    return {message: "Verification email sent." };
+    return { message: "Account created." };
   } catch (err) {
     console.error("Signup error:", err);
     setResponseStatus(event, 500);
-    return {error: "Failed to create pending user." };
+    return {error: "Failed to create account." };
   }
 });
