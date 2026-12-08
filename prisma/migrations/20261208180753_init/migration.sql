@@ -5,7 +5,6 @@ CREATE TABLE "user" (
     "name" TEXT NOT NULL,
     "lastname" TEXT NOT NULL,
     "role" TEXT NOT NULL DEFAULT 'USER',
-    "phoneNum" TEXT,
     "image" TEXT NOT NULL DEFAULT '/default-profile.png',
     "emailNotif" BOOLEAN NOT NULL DEFAULT false,
     "nativeNotif" BOOLEAN NOT NULL DEFAULT false,
@@ -200,11 +199,24 @@ CREATE TABLE "verification" (
     "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
--- CreateIndex
-CREATE UNIQUE INDEX "user_email_key" ON "user"("email");
+-- CreateTable
+CREATE TABLE "Demographics" (
+    "userId" TEXT NOT NULL PRIMARY KEY,
+    "phoneNum" TEXT,
+    "address" TEXT,
+    CONSTRAINT "Demographics_userId_fkey" FOREIGN KEY ("userId") REFERENCES "user" ("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+-- CreateTable
+CREATE TABLE "Kid" (
+    "birthDate" DATETIME,
+    "demographicId" TEXT NOT NULL,
+    "id" TEXT NOT NULL PRIMARY KEY,
+    CONSTRAINT "Kid_demographicId_fkey" FOREIGN KEY ("demographicId") REFERENCES "Demographics" ("userId") ON DELETE RESTRICT ON UPDATE CASCADE
+);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "user_phoneNum_key" ON "user"("phoneNum");
+CREATE UNIQUE INDEX "user_email_key" ON "user"("email");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Notification_endpoint_key" ON "Notification"("endpoint");
@@ -229,3 +241,6 @@ CREATE UNIQUE INDEX "PendingUser_token_key" ON "PendingUser"("token");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "session_token_key" ON "session"("token");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "Demographics_phoneNum_key" ON "Demographics"("phoneNum");
