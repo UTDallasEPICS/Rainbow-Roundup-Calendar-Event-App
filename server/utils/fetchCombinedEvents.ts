@@ -28,11 +28,13 @@ export interface LocalSignUp {
   id: string;
   userId: string;
   notifications: boolean;
-  user?: {
-    id: string;
-    email: string;
+  totalGuests?: number;
+  plusOneAdults?: number;
+  plusOneKids?: number;
+  User?: {
     firstname: string;
     lastname: string;
+    profilePic?: string;
   };
 }
 
@@ -65,7 +67,6 @@ async function fetchGoogleCalendarEvents(): Promise<GoogleEvent[]> {
 async function fetchLocalDatabaseExtras(): Promise<LocalEventData[]> {
   try {
     const extras = await $fetch<LocalEventData[]>("/api/event");
-    console.log("extra section", extras)
     return extras ?? [];
   } 
   catch (error) {

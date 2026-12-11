@@ -254,20 +254,20 @@
                 >
                 <img
                     :src="
-                    userMap[signup.userId]?.profilePic || '/default-profile.png'
+                    signup.User?.profilePic || '/default-profile.png'
                     "
                     alt="Profile"
                     class="w-6 h-6 rounded-full object-cover flex-shrink-0"
                 />
                 <div>
                     <p class="font-medium text-indigo-600 hover:text-indigo-800">
-                    {{ userMap[signup.userId]?.firstname || "Unknown" }}
-                    {{ userMap[signup.userId]?.lastname || "" }}
+                    {{ signup.User?.firstname || "Unknown" }}
+                    {{ signup.User?.lastname || "" }}
 
-                    <li v-if="!((signup.plusOneKids + signup.plusOneAdults) === 0)" class="text-gray-400 ">
-                      Plus one signups: {{signup.plusOneKids + signup.plusOneAdults }}
+                    <li v-if="signupGuestCount(signup) > 0" class="text-gray-400 ">
+                      Plus one signups: {{ signupGuestCount(signup) }}
                     </li>
-                    <li v-if="(signup.plusOneKids + signup.plusOneAdults) > 0 &&
+                    <li v-if="signupGuestCount(signup) > 0 && signup.totalGuests == null &&
                          isAdmin" class="text-gray-400 ">
                       Adults: {{signup.plusOneAdults }}, Kids: {{signup.plusOneKids }}
                     </li> 
@@ -380,6 +380,10 @@ import { authClient } from "~/composables/auth"
 import { fetchCombinedEventById } from "~/server/utils/fetchCombinedEvents";
 import { useRoute, useRouter } from "vue-router";
 
+
+function signupGuestCount(signup) {
+  return signup.totalGuests ?? ((signup.plusOneAdults ?? 0) + (signup.plusOneKids ?? 0));
+}
 
 const { data: session } = await authClient.getSession();
 
@@ -597,15 +601,6 @@ async function loadEvent() {
       eventLong: eventdata.lng,
     });
 
-
-    if (eventdata.signUps?.length) {
-      const ids = new Set(eventdata.signUps.map((s) => s.userId));
-      const res = await $fetch("/api/user");
-      const users = res?.success ? res.Users : [];
-      userMap.value = Object.fromEntries(
-        users.filter((u) => ids.has(u.id)).map((u) => [u.id, u])
-      );
-    }
 
     isArchived.value = eventdata.isArchived
 

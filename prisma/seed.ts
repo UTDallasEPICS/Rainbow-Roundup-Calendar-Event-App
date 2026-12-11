@@ -79,6 +79,25 @@ async function main() {
     })
   }
 
+  // Seed leadership team for About Us page
+  const kimberlyKantor = await prisma.leadershipTeam.findFirst({
+    where: {
+      name: 'Kimberly Kantor'
+    }
+  })
+
+  if (!kimberlyKantor) {
+    await prisma.leadershipTeam.create
+      ({
+        data: {
+            name: 'Kimberly Kantor',
+            role: 'Executive Director',
+            description: 'Kimberly Kantor is an Adapted Physical Education Consultant for school districts across North Texas (Region X). Focusing on students with special needs in physical education and recreation, she dedicates time to helping students celebrate their accomplishments and showcase their athletic abilities.',
+            picture: '/images/kimberly.png',
+        }
+      })
+    }
+
   if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'prod') {
     console.log('Environment is not production. Seeding test data...');
     
@@ -204,33 +223,8 @@ async function main() {
       }
       console.log(`Signed up ${testUsers.length} test users to the event ${eventId}.`);
     }
+}
 
-    // Test Merchandise
-    const testItemId = 'test-item-1';
-    const testItem = await prisma.abstractItem.findUnique({
-      where: { id: testItemId }
-    });
-
-    if (!testItem) {
-      await prisma.abstractItem.create({
-        data: {
-          id: testItemId,
-          name: 'Test T-Shirt',
-          price: 20.0,
-          description: 'A test t-shirt',
-          pickupAvailable: true,
-          ItemVariants: {
-            create: [
-              { size: 'M', availability: true, stockRemaining: 10 },
-              { size: 'L', availability: true, stockRemaining: 15 }
-            ]
-          }
-        }
-      });
-    }
-  }
-
-  console.log('Seeding finished.')
 }
 
 main()

@@ -1,20 +1,10 @@
+import { isUserAdmin, visibleUser, visibleSignupWithUser } from "~/server/utils/userVisibility";
 
+import { countEventAttendees } from "~/server/utils/eventSignupCounts";
 import { defineEventHandler, getRouterParam, setResponseStatus } from "h3";
 //import { getServerSession } from "#auth";
 import { auth } from "~/server/auth"
-import type { User } from "../../../types/session";
-
-//cc = 
-function computeCC_SignUp(signUps:{plusOneKids:number; plusOneAdults: number}[])
-{
-  const baseAttendees = signUps.length;
-  //plus one kid constant
-  const plusOneKids = signUps.reduce ((t,x) => t + (x.plusOneKids?? 0),0);
-  //plus one Adult constant
-  const plusOneParent = signUps.reduce ((t,x)=> t + (x.plusOneAdults ?? 0 ), 0);
-  //compute the plus one together
-  return baseAttendees + plusOneKids + plusOneParent;
-}
+import type { User } from "~/prisma/generated/client";
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
@@ -28,7 +18,7 @@ export default defineEventHandler(async (event) => {
       // Fetch a single event by ID with relations (admin and signUps)
       const singleEvent = await prisma.event.findUnique({
         where: { id }, //getRouterParam already defines id as a strisng no need to cast
-        include: { User: true, SignUps: true, EventImages: true, }, // omit sensitive info
+        include: { User: true, SignUps: { include: { User: true } }, EventImages: true, }, // omit sensitive info
       });
 
       if (!singleEvent) {
@@ -38,40 +28,22 @@ export default defineEventHandler(async (event) => {
         };
       }
 
-      // only admin/super can access archives
-      if (singleEvent.isArchived)
-      {
-        //const session = await getServerSession(event);
-        const session = await auth.api.getSession({
-              headers:  event.headers
-        })
-        const user = session?.user as User | undefined;
+      if (singleEvent.isArchived && !isUserAdmin(user)) {
+        setResponseStatus(event, 403);
+        return { error: "Forbidden." };
+      }
 
-        if (!user || (!["SUPER", "ADMIN"].includes(user.role) && user.id !== id)) {
-          throw createError({
-            statusCode: 403,
-            statusMessage: "Unauthenticated",
-          });
-        }
-      }
-      if(!(user?.role === "SUPER" || user?.role === "ADMIN")){
-        singleEvent.SignUps.forEach(signup =>{
-          signup.plusOneAdults = signup.plusOneAdults + signup.plusOneKids
-          signup.plusOneKids = 0
-        })
-      }
-      //cc = compute capacity
-       const cc = computeCC_SignUp(singleEvent.SignUps);
-      //rr = remaining capacity
-       const rc = singleEvent.capacity == null ? null : Math.max(0, singleEvent.capacity - cc);
+      const cc = countEventAttendees(singleEvent.SignUps);
+      const rc = singleEvent.capacity == null ? null : Math.max(0, singleEvent.capacity - cc);
 
       setResponseStatus(event, 200);
       return {
         Event: {
           ...singleEvent,
-          // computed field
+          User: visibleUser(singleEvent.User, user),
+          SignUps: singleEvent.SignUps.map(signup => visibleSignupWithUser(signup, user)),
           currentCapacity: cc,
-          remainingCapacity: rc // optional but useful
+          remainingCapacity: rc,
         },
       };
     } else {

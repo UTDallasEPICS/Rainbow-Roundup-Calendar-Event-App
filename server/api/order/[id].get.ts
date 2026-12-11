@@ -1,3 +1,4 @@
+import { canViewUserDetails, visibleSignup } from "~/server/utils/userVisibility";
 import { defineEventHandler, setResponseStatus, getRouterParam, createError } from "h3";
 import type { User } from "../../../types/session";
 import { auth } from "~/server/auth"
@@ -39,7 +40,7 @@ export default defineEventHandler(async (event) => {
         });
 
         // Auth check
-        if (!user?.role || (user.role !== "SUPER" && user.role !== "ADMIN" && user.id !== order?.User.id)) {
+        if (!order || !canViewUserDetails(user, order.userId)) {
             throw createError({
                 statusMessage: "Unauthenticated",
                 statusCode: 403,
@@ -48,7 +49,10 @@ export default defineEventHandler(async (event) => {
 
         setResponseStatus(event, 200);
         return {
-            data: order, 
+            data: order.event ? {
+                ...order,
+                event: { ...order.event, SignUps: order.event.SignUps.map(signup => visibleSignup(signup, user)) },
+            } : order,
         };
     } catch (error) {
         const errorMessage = error instanceof Error ? error.message : "Unknown error occurred";

@@ -1,3 +1,4 @@
+import { visibleSignupWithUser } from "~/server/utils/userVisibility";
 import type { PrismaClient, User } from "~/prisma/generated/client";
 import { defineEventHandler, getQuery, setResponseStatus } from "h3";
 import { auth } from "~/server/auth";
@@ -20,27 +21,11 @@ export default defineEventHandler(async (event) => {
       };
     }
 
-    let includeSettings = {}
-    
-    if (!user || (!["SUPER", "ADMIN"].includes(user.role))) {
-        includeSettings = { Event: true, User: {
-            select: {
-            id: true,
-            firstname: true,
-            lastname: true,
-            profilePic: true
-            }
-        } }
-    }
-    else {
-        includeSettings = { Event: true, User: true };
-    }
-
     const signUp = await prisma.signUp.findUnique({
       where: {
         userId_eventId: { userId, eventId }, // compound key from schema
       },
-      include: includeSettings,
+      include: { Event: true, User: true },
     });
 
     if (!signUp) {
@@ -49,14 +34,10 @@ export default defineEventHandler(async (event) => {
         error: `No signup found for userId=${userId} and eventId=${eventId}`,
       };
     }
-    if (!(user?.role === "SUPER" || user?.role === "ADMIN")){
-      signUp.plusOneAdults = signUp.plusOneAdults + signUp.plusOneKids
-      signUp.plusOneKids = 0
-    }
 
     setResponseStatus(event, 200);
     return {
-      signUp,
+      signUp: visibleSignupWithUser(signUp, user),
     };
   } catch (error) {
     const message =

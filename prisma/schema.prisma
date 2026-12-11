@@ -13,7 +13,6 @@ model User {
   firstname     String    @map("name") // better auth wants a name field, figured we can map that to first name
   lastname      String
   role          Role      @default(USER)
-  phoneNum      String?   @unique // client requested phone numbers are unique
   profilePic    String    @default("/default-profile.png") @map("image") // better wants an image field
   emailNotif    Boolean   @default(false)       // Notification setting for emails
   nativeNotif   Boolean   @default(false)
@@ -34,6 +33,8 @@ model User {
   updatedAt         DateTime  @default(now()) @updatedAt
   sessions          Session[]
   accounts          Account[]
+
+  Demographic       Demographics?
 
   @@map("user")
 }
@@ -192,6 +193,14 @@ model PendingUser {
   expires    DateTime @default(now())
 }
 
+model LeadershipTeam {
+  id            String @id @default(uuid())
+  name          String
+  role          String
+  description   String
+  picture       String?
+}
+
 enum Role {
   USER
   ADMIN
@@ -260,4 +269,19 @@ model Verification {
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@map("verification")
+}
+
+model Demographics {
+  userId          String   @id
+  user User @relation(fields: [userId], references: [id])
+  kids            Kid[]
+  phoneNum        String?   @unique // client requested phone numbers are unique
+  address         String?   //home address
+}
+
+model Kid {
+  birthDate      DateTime?
+  demographicId  String
+  id             String @id
+  Demographic    Demographics @relation(fields: [demographicId], references: [userId])
 }
