@@ -98,7 +98,7 @@ async function main() {
       })
     }
 
-  if (process.env.NODE_ENV !== 'production' && process.env.NODE_ENV !== 'prod') {
+  if (process.env.NUXT_NODE_ENV !== 'production' && process.env.NUXT_NODE_ENV !== 'prod') {
     console.log('Environment is not production. Seeding test data...');
     
     // Create multiple Test Users
