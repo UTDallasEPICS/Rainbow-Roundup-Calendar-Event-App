@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
 
   const birthDates = parseKidBirthYears(body.kidBirthYears);
   const phoneNum = body.phoneNum?.trim() || null;
+  const address = body.address?.trim() || null;
 
   try {
     const existingUser = await prisma.user.findUnique({
@@ -32,6 +33,7 @@ export default defineEventHandler(async (event) => {
         Demographic: {
           create: {
             phoneNum,
+            address,
             kids: {
               create: birthDates?.map(birthDate => ({ id: randomUUID(), birthDate })),
             },

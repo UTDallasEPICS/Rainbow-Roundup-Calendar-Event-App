@@ -110,6 +110,24 @@
             :class="inputClass"
             class="w-full"
             ref="phoneNumberRef"
+            @keydown.enter.prevent="focusNext(addressRef)"
+          />
+        </div>
+      </div>
+
+      <div class="w-full">
+        <label class="block mt-4 text-sm font-medium text-gray-700"
+          >Address</label
+        >
+        <div class="flex space-x-6 mt-1 border-solid border-gray-700">
+          <input
+            type="text"
+            id="address"
+            v-model="address"
+            :readonly="!editMode"
+            :class="inputClass"
+            class="w-full"
+            ref="addressRef"
             @keydown.enter.prevent="focusNext(emailRef)"
           />
         </div>
@@ -278,6 +296,7 @@ const inputClass = computed(() =>
 const firstName = ref(null);
 const lastName = ref(null);
 const phoneNum = ref(null);
+const address = ref(null);
 const email = ref(null);
 const profilePic = ref(null);
 const emailNotif = ref(null);
@@ -322,6 +341,7 @@ const fetchUser = async () => { // This ensures that the api is called and the f
     firstName.value = userData.value?.firstname;
     lastName.value = userData.value?.lastname;
     phoneNum.value = response.Demographic?.phoneNum ?? "";
+    address.value = response.Demographic?.address ?? "";
     loadKids(response.Demographic);
     email.value = userData.value?.email;
     profilePic.value = userData?.value?.profilePic;
@@ -348,6 +368,7 @@ const imageUrl = ref(null);
 const firstNameRef = ref(null);
 const lastNameRef = ref(null);
 const phoneNumberRef = ref(null);
+const addressRef = ref(null);
 const emailRef = ref(null);
 const profilePictureError = ref("")
 function focusNext(refEl){
@@ -437,6 +458,7 @@ const saveAccount = async () => {
         firstname: firstName.value,
         lastname: lastName.value,
         phoneNum: phoneNum.value,
+        address: address.value,
         profilePic: profilePic.value,
         emailNotif: emailNotif.value,
         nativeNotif: nativeNotif.value,

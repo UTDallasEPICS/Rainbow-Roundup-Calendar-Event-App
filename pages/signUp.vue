@@ -34,6 +34,13 @@
           <input type="tel" v-model="signupModel.phoneNum"
             class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rr-sky transition" />
         </div>
+
+        <!-- Address -->
+        <div>
+          <label class="block text-md font-semibold text-gray-800 mb-2">Address</label>
+          <input type="text" v-model="signupModel.address"
+            class="w-full px-4 py-3 text-md rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-rr-sky transition" />
+        </div>
       </div>
 
       <div class="py-3 w-full">
@@ -112,6 +119,7 @@ const signupModel = ref({
   lastname: "",
   role: "USER",
   phoneNum: "",
+  address: "",
   emailNotif: false,
 });
 

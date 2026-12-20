@@ -67,9 +67,10 @@ export default defineEventHandler(async (event) => {
       updateData.firstname = body.firstname
     if(body.lastname) 
       updateData.lastname = body.lastname
-    if (body.phoneNum !== undefined || kids !== undefined) {
+    if (body.phoneNum !== undefined || body.address !== undefined || kids !== undefined) {
       const demographic = existingUser.Demographic;
       const phoneNum = body.phoneNum === undefined ? undefined : body.phoneNum?.trim() || null;
+      const address = body.address === undefined ? undefined : body.address?.trim() || null;
       const additions: { id: string; birthDate: Date | null }[] = [];
       const edits: { where: { id: string }; data: { birthDate: Date | null } }[] = [];
       const removedKids = new Map(demographic?.kids.map(kid => [kid.id, kid]));
@@ -98,6 +99,7 @@ export default defineEventHandler(async (event) => {
 
       const demographicUpdate = {
         phoneNum,
+        address,
         ...(kids && {
           kids: {
             create: additions,
@@ -108,7 +110,7 @@ export default defineEventHandler(async (event) => {
       };
       updateData.Demographic = demographic ? { update: demographicUpdate } : {
         upsert: {
-          create: { phoneNum, ...(kids && { kids: { create: additions } }) },
+          create: { phoneNum, address, ...(kids && { kids: { create: additions } }) },
           update: demographicUpdate,
         },
       };
@@ -117,10 +119,12 @@ export default defineEventHandler(async (event) => {
       updateData.profilePic = body.profilePic
     if(body.emailNotif != null) // This is a boolean, so a plain if statement won't work
       updateData.emailNotif = body.emailNotif
-      if(body.nativeNotif != null) // This is a boolean, so a plain if statement won't work
+    if(body.nativeNotif != null) // This is a boolean, so a plain if statement won't work
       updateData.nativeNotif = body.nativeNotif
-    if (body.role) updateData.role = body.role;
-    if (body.isBanned != null) {updateData.isBanned = body.isBanned}
+    if (body.role) 
+      updateData.role = body.role;
+    if (body.isBanned != null) 
+      updateData.isBanned = body.isBanned
     // Perform the update
     const updatedUser = await prisma.user.update({
       where: { id },
