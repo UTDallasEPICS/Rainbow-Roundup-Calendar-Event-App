@@ -41,6 +41,7 @@ export default defineEventHandler(async (event) => {
         },
         profilePic: body.profilePic || "/default-profile.png",
         emailNotif: false,
+        lastLoginAt: new Date(),
       },
     });
 

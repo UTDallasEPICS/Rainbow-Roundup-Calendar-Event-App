@@ -25,5 +25,6 @@ export type User = {
   isBanned: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;
+  lastLoginAt: Date | string;
   Demographic?: Demographics | null;
 };

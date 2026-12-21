@@ -24,6 +24,22 @@ export const auth = betterAuth({
     },
   },
   trustedOrigins: ["http://localhost:3000"],
+  databaseHooks: {
+    session: {
+      create: {
+        after: async (session) => {
+          try {
+            await prisma.user.update({
+              where: { id: session.userId },
+              data: { lastLoginAt: new Date() },
+            });
+          } catch (error) {
+            console.error("Failed to update lastLoginAt:", error);
+          }
+        },
+      },
+    },
+  },
   user: {
     additionalFields: {
       phone: {
