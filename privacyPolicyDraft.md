@@ -55,7 +55,7 @@ We maintain physical, electronic and procedural safeguards to help guard your da
 We are completely happy even if you don't want to share any data (barring email, due to the application not working if you don't provide your email)
 
 ## How Long will we Retain your Data?
-We will keep your data as long as you use our services, but we will delete (archive) accounts after three (3) years of not having logged in at all. For reliability and security reasons, when you or an admin deletes data through the application, it is sent to an archive where nobody except NPTS and admins can see it (another secure part of the database). The archive is flushed every 3 years (different from auto-archiving data). **We will also true delete data upon request and you are able to archive your data yourself through the application.**
+We will keep your data as long as you use our services, but we will delete (archive) accounts after three (3) years of not having logged in at all. For reliability and security reasons, when you or an admin deletes data through the application, it is sent to an archive where nobody except NPTS and admins can see it (another secure part of the database). The archive is flushed every 3 years (different from auto-archiving data). **We will also permanently delete data upon request and you are able to archive your data yourself through the application.**
 
 ## Right to be Forgotten
 You are entitled to request that we delete data related to you. We will delete your data upon request. 
