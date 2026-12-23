@@ -1,27 +1,47 @@
-// datetime is UTC, converts to CST
-export function parseLocalISO(datetime: string) : {date: string, time: string} {
-  const date = new Date(datetime);
+import {
+  TEXAS_TIME_ZONE,
+  getTimeZoneAbbreviation,
+} from "../../utils/eventTime";
 
-  const options = {
-    timeZone: "America/Chicago",
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
+/**
+ * Formats a UTC datetime into readable date and time strings showing UTC
+ * alongside Texas local time (CST/CDT via America/Chicago).
+ */
+export function parseLocalISO(datetime: string | Date): { date: string; time: string } {
+  const date = datetime instanceof Date ? datetime : new Date(datetime);
+  if (Number.isNaN(date.getTime())) {
+    return { date: "", time: "" };
+  }
+
+  const formatDate = (timeZone: string) =>
+    new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+
+  const formatTime = (timeZone: string) => {
+    const formatted = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(date);
+    return `${formatted} ${getTimeZoneAbbreviation(date, timeZone)}`;
   };
 
-  const format = Intl.DateTimeFormat("en-US", options);
-  const parts = format.formatToParts(date);
-  
-  const get = (type: string) => parts.find(p => p.type === type)?.value || '';
+  const utcDate = formatDate("UTC");
+  const texasDate = formatDate(TEXAS_TIME_ZONE);
+  const formattedDate =
+    utcDate === texasDate
+      ? `${utcDate} (UTC)`
+      : `${utcDate} (UTC) / ${texasDate} (${getTimeZoneAbbreviation(date, TEXAS_TIME_ZONE)})`;
 
-  const formattedDate = `${get('month')} ${get('day')}, ${get('year')}`;
-  const formattedTime = `${get('hour')}:${get('minute')} ${get('dayPeriod')}`;
+  const formattedTime = `${formatTime("UTC")} (${formatTime(TEXAS_TIME_ZONE)})`;
 
   return {
     date: formattedDate,
     time: formattedTime,
   };
-} 
+}

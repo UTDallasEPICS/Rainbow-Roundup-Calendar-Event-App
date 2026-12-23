@@ -1,15 +1,14 @@
-
-import { defineEventHandler } from "h3";
-//import { getServerSession } from "#auth";
-import { auth } from "~/server/auth"
+import { defineEventHandler, getRouterParam, setResponseStatus, createError } from "h3";
+import { auth } from "~/server/auth";
+import { syncEventDeleteFromGoogle } from "~/server/utils/googleCalendarSync";
 import type { User } from "../../../types/session";
 
 export default defineEventHandler(async (event) => {
   const prisma = event.context.prisma;
   const id = getRouterParam(event, "id");
   const session = await auth.api.getSession({
-      headers:  event.headers
-  })
+    headers: event.headers,
+  });
 
   const user = session?.user as User | undefined;
 
@@ -28,7 +27,6 @@ export default defineEventHandler(async (event) => {
   }
 
   try {
-    // First check if the event exists
     const existingEvent = await prisma.event.findUnique({
       where: { id },
     });
@@ -42,18 +40,21 @@ export default defineEventHandler(async (event) => {
 
     await prisma.signUp.deleteMany({ where: { eventId: id } });
 
-
-    // TODO: Set up deletion in the Google Events Calendar as well as deleting from the Prisma Database
-    await prisma.event.update({
+    const archivedEvent = await prisma.event.update({
       where: { id },
       data: {
-        isArchived: true
-      }
+        isArchived: true,
+      },
     });
+
+    // Best-effort removal from Google Calendar after DB archive succeeds.
+    const googleSync = await syncEventDeleteFromGoogle(existingEvent);
+
     setResponseStatus(event, 200);
     return {
       message: "Event archived successfully",
-      event: existingEvent,
+      event: archivedEvent,
+      googleSync,
     };
   } catch (error) {
     setResponseStatus(event, 500);

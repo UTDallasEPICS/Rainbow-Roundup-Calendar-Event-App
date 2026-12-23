@@ -7,8 +7,7 @@
         <!-- props.event info -->
         <div class="flex-1 text-left">
           <div class="text-xs text-indigo-500 font-normal">
-            {{ formatDateAndTime(props.event.startTime).date }} •
-            {{ formatDateAndTime(props.event.startTime).time }}
+            {{ formatEventDateTimeDual(props.event.startTime) }}
           </div>
           <div class="text-base text-slate-900 font-medium">
             {{ props.event.title }}
@@ -32,30 +31,10 @@
 </template>
 
 <script setup>
+import { formatEventDateTimeDual } from "~/utils/eventTime";
 
     const props = defineProps(['event', 'focusedEventId', 'action']);
     const emit = defineEmits(['event-focused', 'event-view'])
-
-
-    // TODO: turn formatDateAndTime in all of the places to the same function. 
-    function formatDateAndTime(isoString) {
-        if (!isoString) return { date: "", time: "" };
-
-        const dateObj = new Date(isoString);
-
-        const dateOptions = { month: "short", day: "numeric", year: "numeric" };
-        const formattedDate = dateObj.toLocaleDateString("en-US", dateOptions);
-
-        const hour = dateObj.getHours();
-        const minute = dateObj.getMinutes();
-        const ampm = hour >= 12 ? "PM" : "AM";
-        const formattedHour = hour % 12 === 0 ? 12 : hour % 12;
-        const formattedTime = `${formattedHour}:${minute
-            .toString()
-            .padStart(2, "0")} ${ampm}`;
-
-        return { date: formattedDate, time: formattedTime };
-    }
 
     function handleClick(event) {
         if (props.action == "focus") {
