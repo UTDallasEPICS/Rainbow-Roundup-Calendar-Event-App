@@ -148,14 +148,12 @@ const emit = defineEmits<{
 // Date calculations
 
 const dateDay = computed(() => {
-  const date = new Date (props.event.startTime).getDate()
+  const date = new Date(props.event.startTime).getUTCDate()
   return date
 });
   
-//console.log()
-
  const dateMonth = computed(() => {
-   const month = new Date(props.event.startTime).getMonth();
+   const month = new Date(props.event.startTime).getUTCMonth();
   const months = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
     "JULY", "AUG", "SEP", "OCT", "NOV", "DEC"

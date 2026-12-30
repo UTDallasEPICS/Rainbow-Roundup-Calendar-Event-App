@@ -1,6 +1,7 @@
 export interface Event {
     type: "event"
     id: string
+    googleCalendarEventId?: string | null
     title: string
     description: string
     location: string

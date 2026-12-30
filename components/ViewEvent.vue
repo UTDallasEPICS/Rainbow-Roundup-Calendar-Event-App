@@ -74,32 +74,65 @@
             />
           </div>
           
-          <p v-if="!isLoading && !isEditing" class="text-sm text-gray-500">
-            {{ formatDateTime(event.start) }} •
-            {{ formatDateTime(event.end) }}
-            <span
-              class="ml-2 uppercase bg-gray-100 px-2 py-0.5 rounded-full text-xs font-medium"
-            >
-              {{ event.timeZone }}
-            </span>
-          </p>
-          <div v-else-if="!isLoading" class="flex text-sm">
-            <!-- start -->
-            <div class="flex-initial pr-2">
-                <div class="row-span-1 font-medium text-gray-800">Start:</div>
+          <div v-if="!isLoading && !isEditing" class="text-sm text-gray-500 space-y-1">
+            <div>
+              <span class="uppercase bg-gray-100 px-2 py-0.5 rounded-full text-xs font-medium mr-2">
+                UTC
+              </span>
+              <span>{{ displayTimeRange.utc }}</span>
+            </div>
+            <div>
+              <span class="uppercase bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full text-xs font-medium mr-2">
+                Texas
+              </span>
+              <span>{{ displayTimeRange.texas }}</span>
+            </div>
+          </div>
+          <div v-else-if="!isLoading" class="space-y-2 text-sm">
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="font-medium text-gray-800" for="edit-event-timezone">
+                Input Timezone:
+              </label>
+              <select
+                id="edit-event-timezone"
+                :value="editedEvent.inputTimeZone"
+                class="border border-gray-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                @change="switchEditInputTimeZone($event.target.value)"
+              >
+                <option
+                  v-for="option in EVENT_TIME_ZONE_OPTIONS"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-3">
+              <!-- start -->
+              <div class="flex-1 min-w-[180px]">
+                <div class="font-medium text-gray-800">Start ({{ editTimeZoneLabel }}):</div>
                 <input
                   type="datetime-local"
                   v-model="editedEvent.startTime"
-                  class="input w-full row-span-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-300 p-1"
+                  class="input w-full border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-300 p-1"
                 />
-            </div>
-            <div class="flex-initial px-2">
-                <div class="row-span-1 font-medium text-gray-800">End:</div>
+              </div>
+              <div class="flex-1 min-w-[180px]">
+                <div class="font-medium text-gray-800">End ({{ editTimeZoneLabel }}):</div>
                 <input
                   type="datetime-local"
                   v-model="editedEvent.endTime"
-                  class="input w-full row-span-1 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-300 p-1"
+                  class="input w-full border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-300 p-1"
                 />
+              </div>
+            </div>
+            <div
+              v-if="editTimePreview.utc || editTimePreview.texas"
+              class="rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-700 space-y-1"
+            >
+              <div><strong>Stored (UTC):</strong> {{ editTimePreview.utc }}</div>
+              <div><strong>Texas (CT):</strong> {{ editTimePreview.texas }}</div>
             </div>
           </div>
         </div>
@@ -376,8 +409,13 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from "vue";
 //import { useAuth } from "#imports"; // todo: figure out why useAuth is called here or if we don't need to touch it. 
-import { authClient } from "~/composables/auth"
-import { fetchCombinedEventById } from "~/server/utils/fetchCombinedEvents";
+import { authClient } from "~/composables/auth";
+import {
+  EVENT_TIME_ZONE_OPTIONS,
+  formatEventRangeDual,
+  parseDateTimeLocalToUtcISO,
+  toDateTimeLocalInput,
+} from "~/utils/eventTime";
 import { useRoute, useRouter } from "vue-router";
 
 
@@ -413,12 +451,52 @@ const editedEvent = reactive({
   description: "",
   startTime: "",
   endTime: "",
-  capacity: 0,
+  inputTimeZone: "UTC",
+  capacity: null,
   location: "",
   address: "",
   eventLat: null,
   eventLong: null,
 });
+
+const editTimeZoneLabel = computed(
+  () =>
+    EVENT_TIME_ZONE_OPTIONS.find(
+      (option) => option.value === editedEvent.inputTimeZone,
+    )?.label ?? "UTC",
+);
+
+const displayTimeRange = computed(() =>
+  formatEventRangeDual(event.value?.startTime, event.value?.endTime),
+);
+
+const editTimePreview = computed(() => {
+  const startUtc = parseDateTimeLocalToUtcISO(
+    editedEvent.startTime,
+    editedEvent.inputTimeZone,
+  );
+  const endUtc = parseDateTimeLocalToUtcISO(
+    editedEvent.endTime,
+    editedEvent.inputTimeZone,
+  );
+  if (!startUtc) return { utc: "", texas: "" };
+  return formatEventRangeDual(startUtc, endUtc);
+});
+
+function switchEditInputTimeZone(nextTimeZone) {
+  const prevTimeZone = editedEvent.inputTimeZone;
+  if (nextTimeZone === prevTimeZone) return;
+
+  const startUtc = parseDateTimeLocalToUtcISO(editedEvent.startTime, prevTimeZone);
+  const endUtc = parseDateTimeLocalToUtcISO(editedEvent.endTime, prevTimeZone);
+  editedEvent.inputTimeZone = nextTimeZone;
+  if (startUtc) {
+    editedEvent.startTime = toDateTimeLocalInput(startUtc, nextTimeZone);
+  }
+  if (endUtc) {
+    editedEvent.endTime = toDateTimeLocalInput(endUtc, nextTimeZone);
+  }
+}
 const isResponding = ref(false);
 const rsvpResponse = ref(null);
 
@@ -572,49 +650,39 @@ function showNextImage() {
     (activeImageIndex.value + 1) % eventImages.value.length;
 }
 
-// get local time string for edited events
-function toLocalISOString(date) {
-  const tzOffset = date.getTimezoneOffset() * 60000; // offset in milliseconds
-  const localISOTime = new Date(date - tzOffset).toISOString().slice(0, 16);
-  return localISOTime.slice(0, 16);
-
-}
-
-// Load and initialize
+// Load and initialize from the database (source of truth)
 async function loadEvent() {
   try {
-    const eventdata = await fetchCombinedEventById(eventId);
-    event.value = eventdata;
-    const startTime = new Date(eventdata.start);
-    const endTime = new Date(eventdata.end);
-    console.log(eventdata)
+    const response = await $fetch(`/api/event/${encodeURIComponent(eventId)}`);
+    const dbEvent = response?.Event;
+    if (!dbEvent) {
+      throw new Error("Event not found.");
+    }
+
+    event.value = {
+      ...dbEvent,
+      images: dbEvent.EventImages ?? [],
+      signUps: dbEvent.SignUps ?? [],
+    };
+    const endTime = new Date(dbEvent.endTime);
 
     Object.assign(editedEvent, {
-      title: eventdata.title,
-      description: eventdata.description,
-      startTime: toLocalISOString(startTime),
-      endTime: toLocalISOString(endTime),
-      capacity: eventdata.capacity,
-      location: eventdata.location,
-      address: eventdata.address,
-      eventLat: eventdata.lat,
-      eventLong: eventdata.lng,
+      title: dbEvent.title,
+      description: dbEvent.description ?? "",
+      startTime: toDateTimeLocalInput(dbEvent.startTime, editedEvent.inputTimeZone),
+      endTime: toDateTimeLocalInput(dbEvent.endTime, editedEvent.inputTimeZone),
+      capacity: dbEvent.capacity,
+      location: dbEvent.location ?? "",
+      address: dbEvent.location ?? "",
+      eventLat: dbEvent.eventLat ?? null,
+      eventLong: dbEvent.eventLong ?? null,
     });
 
-
-    isArchived.value = eventdata.isArchived
-
-    const now = Date.now()
-    isPastEvent.value = (now > endTime ? true : false);
-
-    console.log(isPastEvent.value)
-
-    //isAdmin.value =  (session.user?.role === 'ADMIN' || session.user?.role === 'SUPER' ? true : false)
-
+    isArchived.value = dbEvent.isArchived;
+    isPastEvent.value = Date.now() > endTime.getTime();
   } catch (e) {
     console.error("Load failed", e);
   } finally {
-    console.log("Load complete. Edited event:", editedEvent)
     isLoading.value = false;
   }
 }
@@ -638,10 +706,24 @@ async function saveChanges() {
     }
 
     // validation for time
-    const startTime = new Date(editedEvent.startTime);
-    const endTime = new Date(editedEvent.endTime);
+    const startUtcISO = parseDateTimeLocalToUtcISO(
+      editedEvent.startTime,
+      editedEvent.inputTimeZone,
+    );
+    const endUtcISO = parseDateTimeLocalToUtcISO(
+      editedEvent.endTime,
+      editedEvent.inputTimeZone,
+    );
+
+    if (!startUtcISO || !endUtcISO) {
+      alert("Please enter valid start and end times.");
+      return;
+    }
+
+    const startTime = new Date(startUtcISO);
+    const endTime = new Date(endUtcISO);
     const currentTime = new Date();
-    
+
     if (startTime < currentTime) {
       alert("Event start time cannot be in the past. Please select a future date and time.");
       return;
@@ -655,36 +737,31 @@ async function saveChanges() {
     isSavingChanges.value = true;
     imageUploadError.value = "";
     try {
-      // Apply event field changes before applying staged image changes.
-      event.value.title = editedEvent.title;
-      event.value.description = editedEvent.description;
-      event.value.start = startTime.toISOString();
-      event.value.end = endTime.toISOString();
-      event.value.capacity = editedEvent.capacity;
-      event.value.location = editedEvent.location;
-      event.value.address = editedEvent.address;
-      event.value.lat = editedEvent.eventLat;
-      event.value.lng = editedEvent.eventLong;
-
-    // puts changes in local database
-    const { error : localPutError } = await useFetch(`../api/event/${eventId}`, {
+      const response = await $fetch(`/api/event/${encodeURIComponent(eventId)}`, {
         method: "PUT",
-        body: event.value,
+        body: {
+          title: editedEvent.title,
+          description: editedEvent.description ?? "",
+          startTime: startUtcISO,
+          endTime: endUtcISO,
+          capacity: editedEvent.capacity ? Number(editedEvent.capacity) : null,
+          location: editedEvent.location,
+          eventLat: editedEvent.eventLat,
+          eventLong: editedEvent.eventLong,
+        },
       });
-      if (localPutError.value) {
-        console.error("Local database PUT error:", localPutError.value);
-        imageUploadError.value =
-          "Could not save event changes. Image changes were not applied.";
-        return;
+
+      const updatedEvent = response?.event;
+      if (updatedEvent) {
+        event.value = {
+          ...event.value,
+          ...updatedEvent,
+        };
+        isPastEvent.value = Date.now() > new Date(updatedEvent.endTime).getTime();
       }
 
-    // puts changes in google calendar
-    const { error : googlePutError } = await useFetch(`../api/google/calendar/${eventId}`, {
-          method: "PUT",
-          body: event.value,
-    });
-      if (googlePutError.value) {
-        console.error("Google database PUT error:", googlePutError.value);
+      if (response?.googleSync && !response.googleSync.synced && !response.googleSync.skipped) {
+        console.warn("Event updated in DB, but Google Calendar sync failed:", response.googleSync.error);
       }
 
       await savePendingImageChanges();
@@ -693,6 +770,7 @@ async function saveChanges() {
     } catch (error) {
       console.error("Could not save event changes:", error);
       imageUploadError.value =
+        error.data?.error ||
         error.data?.statusMessage ||
         error.data?.message ||
         error.message ||
@@ -707,54 +785,43 @@ const cancelEdit = () => {
   discardPendingImageChanges();
   imageUploadError.value = "";
 
-  // revert edits
-  const startTime = new Date(event.value.start);
-  const endTime = new Date(event.value.end);
-
   Object.assign(editedEvent, {
     title: event.value.title,
-    description: event.value.description,
-    startTime: toLocalISOString(startTime),
-    endTime: toLocalISOString(endTime),
+    description: event.value.description ?? "",
+    startTime: toDateTimeLocalInput(event.value.startTime, editedEvent.inputTimeZone),
+    endTime: toDateTimeLocalInput(event.value.endTime, editedEvent.inputTimeZone),
     capacity: event.value.capacity,
-    location: event.value.location,
-    address: event.value.address,
-    eventLat: event.value.lat,
-    eventLong: event.value.lng,
+    location: event.value.location ?? "",
+    address: event.value.location ?? "",
+    eventLat: event.value.eventLat ?? null,
+    eventLong: event.value.eventLong ?? null,
   });
   isEditing.value = false;
 };
 
 
-// deletes an event
+// deletes (archives) an event via the DB; server best-effort removes Google mirror
 async function deleteEvent() {
-
-  // delete event on the database side
-  const { error : localDeleteError } = await useFetch(`../api/event/${eventId}`, {
+  try {
+    const response = await $fetch(`/api/event/${encodeURIComponent(eventId)}`, {
       method: "DELETE",
-      body: event.value.id,
-  });
+    });
 
-  if (localDeleteError.value) {
-    console.error("Local database DELETE error:", localDeleteError.value);
+    if (response?.googleSync && !response.googleSync.synced && !response.googleSync.skipped) {
+      console.warn("Event archived in DB, but Google Calendar delete failed:", response.googleSync.error);
+    }
+
+    emit("eventDeleted", event.value.id);
+    emit("closeViewEventWindow");
+  } catch (error) {
+    console.error("Error archiving event:", error);
+    imageUploadError.value =
+      error.data?.error ||
+      error.data?.statusMessage ||
+      error.message ||
+      "Could not delete event. Please try again.";
   }
-
-  // delete event on the google calendar side
-  const { error : googleDeleteError } = await useFetch(`../api/google/calendar/${eventId}`, {
-      method: "DELETE",
-      body: event.value.id,
-  });
-
-  if (googleDeleteError.value) {
-    console.error("Google calendar DELETE error:", googleDeleteError.value);
-  }
-
-  console.log("Event deleted");
-  emit("eventDeleted", event.value.id);
-  emit("closeViewEventWindow");
-  
-
-};
+}
 
 // added in navigation to user profile function
 const navigateToUserProfile = (userId) => {
@@ -793,7 +860,7 @@ const respondToEvent = async (response) => {
   if (isResponding.value) return; // Prevent spamming by blocking clicks
   isResponding.value = true;
 
-  if (!user.value || !user?.id) {
+  if (!user?.id) {
     //router.push("/login"); // Or use router.push("/") if using Vue Router directly
   }
 

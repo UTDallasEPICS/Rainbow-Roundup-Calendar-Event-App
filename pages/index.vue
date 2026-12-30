@@ -56,7 +56,10 @@
     <!-- Calendar Section -->
     <div class="bg-white py-12 px-4 w-full">
       <div class="max-w-7xl mx-auto">
-        <h2 class="text-3xl font-bold text-gray-900 mb-6 text-center">YOUR EVENT CALENDAR</h2>
+        <h2 class="text-3xl font-bold text-gray-900 mb-2 text-center">YOUR EVENT CALENDAR</h2>
+        <p class="text-sm text-gray-600 mb-6 text-center">
+          Dates and times are stored in UTC (shown in UTC with Texas local time).
+        </p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
           <!-- Calendar -->
@@ -198,6 +201,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import EventCard from '~/components/EventCard.vue';
+import { formatEventTimeDual } from '~/utils/eventTime';
 
 const config = useRuntimeConfig();
 
@@ -214,29 +218,16 @@ try {
   if (error.value) {
     console.error("Error fetching events: ", error.value);
   } else if (data.value) {
-    // Transform Prisma events to match your template format
+    // Events are stored as UTC ISO strings; keep real UTC instants and compare by UTC date.
     events.value = data.value.map(event => {
       const eventDate = new Date(event.startTime);
-      
-      // Create a date in local timezone using the UTC values
-      const localDate = new Date(
-        eventDate.getUTCFullYear(),
-        eventDate.getUTCMonth(),
-        eventDate.getUTCDate(),
-        eventDate.getUTCHours(),
-        eventDate.getUTCMinutes(),
-        eventDate.getUTCSeconds()
-      );
-      
+
       return {
+        ...event,
         id: event.id,
-        date: localDate,
-        startTime: localDate,
-        time: localDate.toLocaleTimeString('en-US', { 
-          hour: 'numeric', 
-          minute: '2-digit', 
-          hour12: true 
-        }),
+        date: eventDate,
+        startTime: event.startTime,
+        time: formatEventTimeDual(event.startTime),
         title: event.title,
         lat: event.eventLat?.toString() || "0",
         lng: event.eventLong?.toString() || "0"
@@ -364,11 +355,10 @@ function selectDate(date) {
 
 function getEventsForDate(date) {
   if (!date) return [];
-  return events.value.filter(e => 
-    e.date.getDate() === date.getDate() &&
-    e.date.getMonth() === date.getMonth() &&
-    e.date.getFullYear() === date.getFullYear()
-    //console.log(date.value)
+  return events.value.filter(e =>
+    e.date.getUTCDate() === date.getDate() &&
+    e.date.getUTCMonth() === date.getMonth() &&
+    e.date.getUTCFullYear() === date.getFullYear()
   );
 }
 

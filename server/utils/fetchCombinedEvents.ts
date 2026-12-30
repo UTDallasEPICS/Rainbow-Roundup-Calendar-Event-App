@@ -1,22 +1,3 @@
-// your models
-export interface GoogleEvent {
-  id: string;
-  title: string;
-  start: string;
-  end: string;
-  location: string;
-}
-
-export interface LocalEventData {
-  id: string;
-  capacity?: number;
-  currentCapacity?: number;
-  tags: string[];
-  EventImages?: LocalEventImage[];
-  SignUps?: LocalSignUp[];
-  isArchived: boolean;
-}
-
 export interface LocalEventImage {
   id: string;
   url: string;
@@ -27,7 +8,8 @@ export interface LocalEventImage {
 export interface LocalSignUp {
   id: string;
   userId: string;
-  notifications: boolean;
+  Notifications?: boolean;
+  notifications?: boolean;
   totalGuests?: number;
   plusOneAdults?: number;
   plusOneKids?: number;
@@ -38,85 +20,104 @@ export interface LocalSignUp {
   };
 }
 
-// Response structure for single local event fetch
+export interface LocalEventData {
+  id: string;
+  googleCalendarEventId?: string | null;
+  title: string;
+  description: string;
+  location?: string | null;
+  startTime: string;
+  endTime: string;
+  eventLat?: number | null;
+  eventLong?: number | null;
+  capacity?: number | null;
+  currentCapacity?: number;
+  remainingCapacity?: number | null;
+  tags?: string[];
+  EventImages?: LocalEventImage[];
+  SignUps?: LocalSignUp[];
+  isArchived: boolean;
+}
+
 export interface LocalEventExtraById {
   Event: LocalEventData;
 }
 
-export interface CombinedEvent extends GoogleEvent {
-  capacity?: number;
+export interface CombinedEvent {
+  id: string;
+  googleCalendarEventId?: string | null;
+  title: string;
+  description: string;
+  location: string;
+  start: string;
+  end: string;
+  startTime: string;
+  endTime: string;
+  timeZone: string;
+  eventLat?: number | null;
+  eventLong?: number | null;
+  capacity?: number | null;
   currentCapacity?: number;
+  remainingCapacity?: number | null;
   tags?: string[];
   images?: LocalEventImage[];
   signUps?: LocalSignUp[];
   isArchived?: boolean;
 }
 
-/// Fetch all from Google Calendar API
-async function fetchGoogleCalendarEvents(): Promise<GoogleEvent[]> {
-  try {
-    const events = await $fetch<GoogleEvent[]>("/api/google/calendar");
-    return events ?? [];
-  } catch (error) {
-    console.error("Error fetching Google Calendar events:", error);
-    return [];
-  }
+function mapDbEventToCombined(
+  dbEvent: LocalEventData,
+  limitSignUps?: number,
+): CombinedEvent {
+  return {
+    id: dbEvent.id,
+    googleCalendarEventId: dbEvent.googleCalendarEventId ?? null,
+    title: dbEvent.title,
+    description: dbEvent.description ?? "",
+    location: dbEvent.location ?? "",
+    start: dbEvent.startTime,
+    end: dbEvent.endTime,
+    startTime: dbEvent.startTime,
+    endTime: dbEvent.endTime,
+    timeZone: "UTC",
+    eventLat: dbEvent.eventLat ?? null,
+    eventLong: dbEvent.eventLong ?? null,
+    capacity: dbEvent.capacity,
+    currentCapacity: dbEvent.currentCapacity,
+    remainingCapacity: dbEvent.remainingCapacity,
+    tags: dbEvent.tags,
+    images: dbEvent.EventImages ?? [],
+    signUps:
+      limitSignUps !== undefined
+        ? (dbEvent.SignUps ?? []).slice(0, limitSignUps)
+        : (dbEvent.SignUps ?? []),
+    isArchived: dbEvent.isArchived,
+  };
 }
 
-// Fetch all from your own server
-async function fetchLocalDatabaseExtras(): Promise<LocalEventData[]> {
-  try {
-    const extras = await $fetch<LocalEventData[]>("/api/event");
-    return extras ?? [];
-  } 
-  catch (error) {
-    console.error("Error fetching local event extras:", error);
-    return [];
-  }
-}
-
-// Merge both (for list)
+// Fetch all events from the database (source of truth).
 export async function fetchCombinedEvents(): Promise<CombinedEvent[]> {
-  const [googleEvents, localExtras] = await Promise.all([
-    fetchGoogleCalendarEvents(),
-    fetchLocalDatabaseExtras(),
-  ]);
-
-  return googleEvents.map((event) => {
-    const extra = localExtras.find((e) => e.id === event.id);
-
-    return {
-      ...event,
-      capacity: extra?.capacity,
-      currentCapacity: extra?.currentCapacity,
-      tags: extra?.tags,
-      images: extra?.EventImages ?? [],
-      signUps: extra?.SignUps?.slice(0, 3) ?? [], // return only first 3 signups
-    };
-  });
+  try {
+    const events = await $fetch<LocalEventData[]>("/api/event");
+    return (events ?? []).map((dbEvent) => mapDbEventToCombined(dbEvent, 3));
+  } catch (error) {
+    console.error("Error fetching events:", error);
+    return [];
+  }
 }
 
-// Fetch ONE event by ID (and fix .event nesting)
+// Fetch one event by ID from the database (source of truth).
 export async function fetchCombinedEventById(
-  id: string
+  id: string,
 ): Promise<CombinedEvent | null> {
   try {
-    const [googleEvent, localExtra] = await Promise.all([
-      $fetch<GoogleEvent>(`/api/google/calendar/${id}`),
-      $fetch<LocalEventExtraById>(`/api/event/${id}`),
-    ]);
-
-    return {
-      ...googleEvent,
-      capacity: localExtra?.Event.capacity,
-      currentCapacity: localExtra?.Event.currentCapacity,
-      tags: localExtra?.Event.tags,
-      images: localExtra?.Event.EventImages ?? [],
-      signUps: localExtra?.Event.SignUps ?? [],
-      isArchived: localExtra?.Event.isArchived
-    };
+    const response = await $fetch<LocalEventExtraById>(
+      `/api/event/${encodeURIComponent(id)}`,
+    );
+    if (!response?.Event) return null;
+    return mapDbEventToCombined(response.Event);
   } catch (error) {
-    console.error(`Error fetching combined event for id ${id}:`, error);
+    console.error(`Error fetching event for id ${id}:`, error);
     return null;
   }
 }

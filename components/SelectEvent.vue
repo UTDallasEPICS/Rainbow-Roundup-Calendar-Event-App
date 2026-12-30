@@ -70,6 +70,7 @@
 
 <script setup>
 import { ref } from "vue";
+import { formatEventDateTimeDual } from "~/utils/eventTime";
 
 const emit = defineEmits(['selectEvent', 'closeWindow'])
 
@@ -146,11 +147,6 @@ function selectEvent(id) {
 }
 
 function formatDateTime(d) {
-    return new Date(d).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+    return formatEventDateTimeDual(d);
 }
 </script>

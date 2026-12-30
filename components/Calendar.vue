@@ -1,5 +1,8 @@
 <template>
   <div class="calendar-container">
+    <p class="mb-3 text-sm text-gray-600 text-left">
+      Calendar times are shown in <strong>UTC</strong>. Select an event to view both UTC and Texas local time (CT).
+    </p>
     <ClientOnly>
       <FullCalendar ref="calendarRef" :options="calendarOptions" class="calendar z-10" />
     </ClientOnly>
@@ -48,7 +51,7 @@
               <input
                 type="number"
                 min="1"
-                v-model="eventForm.capacity"
+                v-model.number="eventForm.capacity"
                 placeholder="Capacity"
                 required
                 class="input"
@@ -153,25 +156,55 @@
             <!-- DELETE if we don't end up using google maps API  -->
             <!-- <Map @update:location="updateLocation" /> -->
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <label class="text-sm text-gray-600">
-                Start:
-                <input
-                  type="datetime-local"
-                  :value="eventForm.start"
-                  @input="eventForm.start = $event.target.value"
-                  class="input w-full"
-                />
-              </label>
-              <label class="text-sm text-gray-600">
-                End:
-                <input
-                  type="datetime-local"
-                  :value="eventForm.end"
-                  @input="eventForm.end = $event.target.value"
-                  class="input w-full"
-                />
-              </label>
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-sm font-medium text-gray-700" for="create-event-timezone">
+                  Input Timezone
+                </label>
+                <select
+                  id="create-event-timezone"
+                  :value="eventForm.inputTimeZone"
+                  class="input py-1 text-sm"
+                  @change="switchCreateInputTimeZone($event.target.value)"
+                >
+                  <option
+                    v-for="option in EVENT_TIME_ZONE_OPTIONS"
+                    :key="option.value"
+                    :value="option.value"
+                  >
+                    {{ option.label }}
+                  </option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <label class="text-sm text-gray-600">
+                  Start ({{ inputTimeZoneLabel }}):
+                  <input
+                    type="datetime-local"
+                    :value="eventForm.start"
+                    @input="eventForm.start = $event.target.value"
+                    class="input w-full"
+                    required
+                  />
+                </label>
+                <label class="text-sm text-gray-600">
+                  End ({{ inputTimeZoneLabel }}):
+                  <input
+                    type="datetime-local"
+                    :value="eventForm.end"
+                    @input="eventForm.end = $event.target.value"
+                    class="input w-full"
+                    required
+                  />
+                </label>
+              </div>
+              <div
+                v-if="createTimePreview.utc || createTimePreview.texas"
+                class="rounded-lg bg-gray-50 border border-gray-200 px-3 py-2 text-xs text-gray-700 space-y-1 text-left"
+              >
+                <div><strong>Stored (UTC):</strong> {{ createTimePreview.utc }}</div>
+                <div><strong>Texas (CT):</strong> {{ createTimePreview.texas }}</div>
+              </div>
             </div>
 
             <div class="flex justify-end gap-3 mt-4">
@@ -205,7 +238,14 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
 
 const router = useRouter();
-import { authClient } from "~/composables/auth"
+import { authClient } from "~/composables/auth";
+import {
+  EVENT_TIME_ZONE_OPTIONS,
+  formatEventRangeDual,
+  formatEventTimeDual,
+  parseDateTimeLocalToUtcISO,
+  toDateTimeLocalInput,
+} from "~/utils/eventTime";
 const { data: session, status } = await authClient.getSession();
 const userData = session.user;
 console.log(session.value);
@@ -216,12 +256,63 @@ const eventForm = ref({
   description: "",
   start: "",
   end: "",
-  capacity: 0,
+  inputTimeZone: "UTC",
+  capacity: null,
   location: "",
   address: "",
   lat: null,
   lng: null,
 });
+
+const inputTimeZoneLabel = computed(
+  () =>
+    EVENT_TIME_ZONE_OPTIONS.find(
+      (option) => option.value === eventForm.value.inputTimeZone,
+    )?.label ?? "UTC",
+);
+
+const createTimePreview = computed(() => {
+  const startUtc = parseDateTimeLocalToUtcISO(
+    eventForm.value.start,
+    eventForm.value.inputTimeZone,
+  );
+  const endUtc = parseDateTimeLocalToUtcISO(
+    eventForm.value.end,
+    eventForm.value.inputTimeZone,
+  );
+  if (!startUtc) return { utc: "", texas: "" };
+  return formatEventRangeDual(startUtc, endUtc);
+});
+
+function switchCreateInputTimeZone(nextTimeZone) {
+  const prevTimeZone = eventForm.value.inputTimeZone;
+  if (nextTimeZone === prevTimeZone) return;
+
+  const startUtc = parseDateTimeLocalToUtcISO(eventForm.value.start, prevTimeZone);
+  const endUtc = parseDateTimeLocalToUtcISO(eventForm.value.end, prevTimeZone);
+  eventForm.value.inputTimeZone = nextTimeZone;
+  if (startUtc) {
+    eventForm.value.start = toDateTimeLocalInput(startUtc, nextTimeZone);
+  }
+  if (endUtc) {
+    eventForm.value.end = toDateTimeLocalInput(endUtc, nextTimeZone);
+  }
+}
+
+function toCalendarEvent(dbEvent) {
+  return {
+    id: dbEvent.id,
+    title: dbEvent.title,
+    start: dbEvent.startTime ?? dbEvent.start,
+    end: dbEvent.endTime ?? dbEvent.end,
+    description: dbEvent.description ?? "",
+    location: dbEvent.location ?? "",
+    capacity: dbEvent.capacity,
+    eventLat: dbEvent.eventLat ?? null,
+    eventLong: dbEvent.eventLong ?? null,
+    timeZone: "UTC",
+  };
+}
 const pendingImageUploads = ref([]);
 const eventImages = computed(() =>
   pendingImageUploads.value.map((pendingImage) => ({
@@ -244,26 +335,32 @@ const selectedDate = ref(new Date());
 
 const selectedDateLabel = computed(() =>
   selectedDate.value.toLocaleDateString(undefined, {
+    timeZone: "UTC",
     weekday: "long",
     month: "long",
     day: "numeric",
     year: "numeric",
-  })
+  }) + " (UTC)"
 );
 
 const selectedDateEvents = computed(() => {
-  const dayStart = new Date(selectedDate.value);
-  dayStart.setHours(0, 0, 0, 0);
-  const dayEnd = new Date(dayStart);
-  dayEnd.setDate(dayEnd.getDate() + 1);
+  const dayStartMs = Date.UTC(
+    selectedDate.value.getUTCFullYear(),
+    selectedDate.value.getUTCMonth(),
+    selectedDate.value.getUTCDate(),
+  );
+  const dayEndMs = dayStartMs + 24 * 60 * 60 * 1000;
 
   return (calendarOptions.value.events || [])
     .filter((event) => {
       if (!event.start) return false;
 
-      const eventStart = toCalendarDate(event.start);
-      const eventEnd = event.end ? toCalendarDate(event.end) : null;
-      return eventStart < dayEnd && (eventEnd ? eventEnd > dayStart : eventStart >= dayStart);
+      const eventStartMs = toCalendarDate(event.start).getTime();
+      const eventEndMs = event.end ? toCalendarDate(event.end).getTime() : null;
+      return (
+        eventStartMs < dayEndMs &&
+        (eventEndMs !== null ? eventEndMs > dayStartMs : eventStartMs >= dayStartMs)
+      );
     })
     .sort((first, second) => new Date(first.start) - new Date(second.start));
 });
@@ -271,20 +368,17 @@ const selectedDateEvents = computed(() => {
 function toCalendarDate(value) {
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-").map(Number);
-    return new Date(year, month - 1, day);
+    return new Date(Date.UTC(year, month - 1, day));
   }
   return value instanceof Date ? value : new Date(value);
 }
 
 function formatEventTime(event) {
   if (event.allDay || (typeof event.start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(event.start))) {
-    return "All day";
+    return "All day (UTC)";
   }
 
-  return new Date(event.start).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatEventTimeDual(event.start);
 }
 
 function enforceMobileMonthView() {
@@ -310,12 +404,13 @@ function renderMobileEventDots(events) {
 
   calendarElement.querySelectorAll(".fc-daygrid-day[data-date]").forEach((dayCell) => {
     const [year, month, day] = dayCell.dataset.date.split("-").map(Number);
-    const dayStart = new Date(year, month - 1, day);
-    const dayEnd = new Date(year, month - 1, day + 1);
+    const dayStartMs = Date.UTC(year, month - 1, day);
+    const dayEndMs = Date.UTC(year, month - 1, day + 1);
     const hasEvent = events.some((event) => {
       if (!event.start) return false;
-      if (!event.end) return event.start >= dayStart && event.start < dayEnd;
-      return event.start < dayEnd && event.end > dayStart;
+      const startMs = event.start.getTime();
+      if (!event.end) return startMs >= dayStartMs && startMs < dayEndMs;
+      return startMs < dayEndMs && event.end.getTime() > dayStartMs;
     });
 
     if (hasEvent) {
@@ -342,21 +437,11 @@ function openScheduledEvent(event) {
 
 
 
-// Utility function to format datetime to ISO string with time zone info
-const formatDateToISO = (dateStr, timeZone) => {
-  const date = new Date(dateStr);
-  // Adjust for the time zone offset if needed (this example assumes UTC conversion)
-  if (timeZone === "CST") {
-    date.setHours(date.getHours() - 6); // Adjust for CST (assuming no DST adjustments)
-  } else if (timeZone === "PST") {
-    date.setHours(date.getHours() - 8); // Adjust for PST
-  }
-  return date.toISOString(); // Send ISO format to the backend
-};
-
 const calendarOptions = ref({
   plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
   initialView: "dayGridMonth",
+  timeZone: "UTC",
+  events: [],
   headerToolbar: {
     left: "prev,next today",
     center: "title",
@@ -373,14 +458,20 @@ const calendarOptions = ref({
   eventsSet: (events) => {
     nextTick(() => renderMobileEventDots(events));
   },
-  editable: true,
+  editable: false,
   selectable:
     userData?.role === "ADMIN" || userData?.role === "SUPER" || false,
   select: (info) => {
-    // Prefill form with selected time
     showModal.value = true;
-    eventForm.value.start = info.startStr + "T12:00"; // for datetime-local input
-    eventForm.value.end = info.endStr + "T12:00";
+    const tz = eventForm.value.inputTimeZone;
+    const startUtc = /^\d{4}-\d{2}-\d{2}$/.test(info.startStr)
+      ? `${info.startStr}T12:00:00Z`
+      : info.startStr;
+    const endUtc = /^\d{4}-\d{2}-\d{2}$/.test(info.endStr)
+      ? `${info.endStr}T13:00:00Z`
+      : info.endStr;
+    eventForm.value.start = toDateTimeLocalInput(startUtc, tz);
+    eventForm.value.end = toDateTimeLocalInput(endUtc, tz);
   },
 
   eventClick: (info) => {
@@ -390,7 +481,7 @@ const calendarOptions = ref({
       description: info.event.extendedProps.description,
       start: info.event.start,
       end: info.event.end,
-      timeZone: info.event.extendedProps.timeZone,
+      timeZone: "UTC",
       location: info.event.extendedProps.location,
     };
 
@@ -400,9 +491,9 @@ const calendarOptions = ref({
 
 onMounted(async () => {
   try {
-    const events = await $fetch("/api/google/calendar");
-    if (events) {
-      calendarOptions.value.events = events;
+    const events = await $fetch("/api/event");
+    if (Array.isArray(events)) {
+      calendarOptions.value.events = events.map(toCalendarEvent);
     }
   } catch (error) {
     console.error("Error fetching events:", error);
@@ -445,8 +536,22 @@ const submitEvent = async () => {
         return;
       }
 
-      const startTime = new Date(eventForm.value.start);
-      const endTime = new Date(eventForm.value.end);
+      const startUtcISO = parseDateTimeLocalToUtcISO(
+        eventForm.value.start,
+        eventForm.value.inputTimeZone,
+      );
+      const endUtcISO = parseDateTimeLocalToUtcISO(
+        eventForm.value.end,
+        eventForm.value.inputTimeZone,
+      );
+
+      if (!startUtcISO || !endUtcISO) {
+        alert("Please enter valid start and end times.");
+        return;
+      }
+
+      const startTime = new Date(startUtcISO);
+      const endTime = new Date(endUtcISO);
       const currentTime = new Date();
 
       if (startTime < currentTime) {
@@ -458,60 +563,36 @@ const submitEvent = async () => {
         alert("Event end time must be after the start time.");
         return;
       }
-      // Format start and end time before sending the request
-      const formattedStart = formatDateToISO(
-        eventForm.value.start,
-        eventForm.value.timeZone
-      );
-      const formattedEnd = formatDateToISO(
-        eventForm.value.end,
-        eventForm.value.timeZone
-      );
 
-      const newEvent = {
-        ...eventForm.value,
-        start: formattedStart,
-        end: formattedEnd,
-      };
-
-      const googleEvent = await $fetch("/api/google/calendar", {
-        method: "POST",
-        body: newEvent,
-      });
-
-      const { status } = await $fetch.raw("/api/event", {
+      const response = await $fetch("/api/event", {
         method: "POST",
         body: {
-          id: googleEvent.id,
-          title: newEvent.title,
-          description: newEvent?.description,
-          userId: userData?.id || "-1",
-          eventLat: newEvent?.lat,
-          eventLong: newEvent?.lng,
-          location: newEvent.location,
-          startTime: new Date(newEvent?.start),
-          endTime: new Date(newEvent?.end),
-          capacity: newEvent?.capacity,
+          title: eventForm.value.title,
+          description: eventForm.value.description ?? "",
+          eventLat: eventForm.value.lat,
+          eventLong: eventForm.value.lng,
+          location: eventForm.value.location,
+          startTime: startUtcISO,
+          endTime: endUtcISO,
+          capacity: eventForm.value.capacity ? Number(eventForm.value.capacity) : null,
         },
       });
 
-      if (status != 200) {
-      const deleteGoogleEvent = await $fetch(`/api/google/calendar/${googleEvent.id}`, {
-        method: 'DELETE'
-      })
-      console.log(deleteGoogleEvent)
-    }
+      const createdEvent = response?.data;
+      if (!createdEvent?.id) {
+        throw new Error("Server did not return the created event.");
+      }
 
-      // Add event to calendar view
-      calendarOptions.value.events.push({
-        id: googleEvent.id,
-        title: newEvent.title,
-        start: newEvent.start,
-        end: newEvent.end,
-        description: newEvent.description,
-        location: newEvent.location,
-        timeZone: newEvent.timeZone,
-      });
+      createdEventId.value = createdEvent.id;
+
+      if (response.googleSync && !response.googleSync.synced && !response.googleSync.skipped) {
+        console.warn("Event saved to DB, but Google Calendar sync failed:", response.googleSync.error);
+      }
+
+      calendarOptions.value.events = [
+        ...(calendarOptions.value.events || []),
+        toCalendarEvent(createdEvent),
+      ];
     }
 
     for (const pendingImage of [...pendingImageUploads.value]) {
@@ -618,8 +699,8 @@ function closeCreateEventModal(force = false) {
     description: "",
     start: "",
     end: "",
-    timeZone: "UTC",
-    capacity: 0,
+    inputTimeZone: "UTC",
+    capacity: null,
     location: "",
     address: "",
     lat: null,
@@ -707,17 +788,12 @@ function deleteEvent(deleteId) {
   }
 }
 
-// given an edited version of an event, edit the event in the list
+// given an edited version of an event (DB shape), edit the event in the list
 function editEvent(newEvent) {
-  console.log(newEvent);
-  for (let i = 0; i < calendarOptions.value.events.length; i++)
-    {
-      if (calendarOptions.value.events[i].id == newEvent.id)
-      {
-          calendarOptions.value.events[i] = newEvent;
-          break;
-      }
-    }
+  const mappedEvent = toCalendarEvent(newEvent);
+  calendarOptions.value.events = (calendarOptions.value.events || []).map(
+    (item) => (item.id == mappedEvent.id ? mappedEvent : item),
+  );
 }
 </script>
 

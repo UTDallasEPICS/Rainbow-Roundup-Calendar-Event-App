@@ -30,7 +30,7 @@ export const formatEventForResponse = (
   description: event.description || undefined,
   start: event.start?.dateTime || event.start?.date!,
   end: event.end?.dateTime || event.end?.date!,
-  timeZone: event.start?.timeZone || "America/Chicago",
+  timeZone: event.start?.timeZone || "UTC",
   location: event.location || undefined,
   attendees: event.attendees?.map((a) => a.email!),
 });
